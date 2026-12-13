@@ -1,6 +1,12 @@
-@layer tokens, base, layout;
+@layer tokens, theme, base, layout, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
 
 @import "./tokens.css" layer(tokens);
 @import "./base.css" layer(base);
 @import "./layout.css" layer(layout);
 @import "./responsive.css";
+@import "./theme.css";
+
+@source "../";

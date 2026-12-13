@@ -6,13 +6,19 @@ import {
   usePrevious,
   useUpdateEffect,
 } from "@shared/hooks/stateHooks";
-import { normalizePresetMeta } from "@domain/meta/meta";
+import {
+  normalizePresetMeta,
+  type BoardMeta,
+  type StringMeta,
+} from "@domain/meta/meta";
 import {
   applyNeckFilterModeToBoardMeta,
   NECK_FILTER_MODES,
   resolvePresetNeckFilterMode,
   resolveNeckFilterModeIntentFromBoardMeta,
+  type NeckFilterModeId,
 } from "@domain/presets/neckFilterModes";
+import type { ValueOrUpdater } from "@shared/lib/applyValueOrUpdaterOnDraft";
 import {
   areTuningsEqual,
   filterCompatibleCustoms,
@@ -24,13 +30,48 @@ import { useTuningWasSetAtomically } from "@features/instrument/hooks/useTuningA
 import {
   coerceAnyTuning,
   usePresetBuilder,
+  type PresetMap,
+  type PresetMetaMap,
 } from "@features/instrument/hooks/usePresetBuilder";
 import {
   useInstrumentWorkflowStore,
   selectInstrumentWorkflowActions,
   selectWorkflowQueuedPresetName,
   selectWorkflowSelectedPreset,
+  type CustomTuningPack,
 } from "@features/instrument/store/useInstrumentWorkflowStore";
+import type { PresetCatalogEntry } from "@features/instrument/model/presetCatalog";
+
+export type InstrumentChangeContext = {
+  queuePresetByName: (name: string | null) => void;
+  resetSelection: () => void;
+  defaultPresetName: string;
+};
+
+export type SetPresetOptions = { syncNeckFilterFromPresetMeta?: boolean };
+
+export type MergedPresetsInput = {
+  presetMap: PresetMap;
+  presetMetaMap: PresetMetaMap;
+  customTunings: readonly CustomTuningPack[];
+  setTuning: (valueOrUpdater: ValueOrUpdater<string[]>) => void;
+  setTuningAtomic: (valueOrUpdater: ValueOrUpdater<string[]>) => void;
+  setStrings: (strings: number) => void;
+  setStringMeta: (stringMeta: StringMeta[] | null) => void;
+  setBoardMeta: (boardMeta: BoardMeta | null) => void;
+  currentEdo: number;
+  currentStrings: number;
+  currentTuning: string[];
+  tuningAtomicEpoch: number;
+  systemId: string;
+  strings: number;
+  savedExists: boolean;
+  onInstrumentChange?: (context: InstrumentChangeContext) => void;
+  neckFilterMode?: NeckFilterModeId;
+  setNeckFilterMode?: (mode: NeckFilterModeId) => void;
+};
+
+export type MergedPresets = ReturnType<typeof useMergedPresets>;
 
 export function useMergedPresets({
   presetMap,
@@ -51,7 +92,7 @@ export function useMergedPresets({
   onInstrumentChange,
   neckFilterMode = NECK_FILTER_MODES.NONE,
   setNeckFilterMode,
-}) {
+}: MergedPresetsInput) {
   const isMounted = useMountedState();
   const onInstrumentChangeRef = useLatest(onInstrumentChange);
   const currentTuningRef = useLatest(currentTuning);
@@ -65,7 +106,7 @@ export function useMergedPresets({
     () =>
       compatibleCustoms
         .map((c) => (typeof c?.name === "string" ? c.name : null))
-        .filter(Boolean),
+        .filter((name): name is string => Boolean(name)),
     [compatibleCustoms],
   );
 
@@ -123,7 +164,7 @@ export function useMergedPresets({
   );
 
   const resolveTuningByName = useCallback(
-    (name) => {
+    (name: string | null | undefined): string[] | null => {
       if (!name) return null;
       const fromMerged = coerceAnyTuning(mergedPresetMap?.[name]);
       if (fromMerged?.length) return fromMerged;
@@ -134,10 +175,10 @@ export function useMergedPresets({
   );
 
   // Neck filter mode applied by the last explicitly selected preset's meta.
-  const presetAppliedModeRef = useRef(null);
+  const presetAppliedModeRef = useRef<NeckFilterModeId | null>(null);
 
   const setPreset = useCallback(
-    (name, options = {}) => {
+    (name: string, options: SetPresetOptions = {}) => {
       // syncNeckFilterFromPresetMeta=true when user selects a preset so preset
       // metadata can set the mode; false when reapplying after manual mode
       // toggles so we preserve the user's current mode choice.
@@ -169,7 +210,8 @@ export function useMergedPresets({
       const meta = normalizePresetMeta(metaSource, {
         stringMetaFormat: "array",
       });
-      setStringMeta(meta?.stringMeta || null);
+      const presetStringMeta = meta?.stringMeta;
+      setStringMeta(Array.isArray(presetStringMeta) ? presetStringMeta : null);
 
       const presetMode = resolveNeckFilterModeIntentFromBoardMeta(meta?.board);
       const resolvedNeckFilterMode = resolvePresetNeckFilterMode({
@@ -219,7 +261,7 @@ export function useMergedPresets({
   // queued, so the queued-preset effect applies its meta once the merged map
   // for the new count exists.
   const selectPresetEntry = useCallback(
-    (entry) => {
+    (entry: PresetCatalogEntry) => {
       const name = entry?.name;
       if (typeof name !== "string" || !name) return;
       const entryStrings = Number(entry.strings);
@@ -264,7 +306,7 @@ export function useMergedPresets({
   }, [defaultPresetName, selectedPreset, setSelectedPreset]);
 
   const queuePresetByName = useCallback(
-    (name) => {
+    (name: string | null) => {
       if (typeof name !== "string" || !name) return;
       const resolved = resolveTuningByName(name);
       if (resolved?.length) {

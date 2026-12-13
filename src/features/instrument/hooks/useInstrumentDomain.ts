@@ -1,5 +1,11 @@
 import { useCallback, useMemo } from "react";
-import { buildInstrumentControlModel } from "@features/instrument/model/controlModel";
+import {
+  buildInstrumentControlModel,
+  type InstrumentPanelHandlers,
+  type InstrumentPanelPresets,
+  type InstrumentPanelState,
+  type NoteNaming,
+} from "@features/instrument/model/controlModel";
 import { PANEL_CONTRACTS } from "@shared/lib/panelContracts";
 import { useCustomTuningPacks } from "@features/instrument/hooks/useCustomTuningPacks";
 import {
@@ -8,9 +14,31 @@ import {
   useInstrumentFretsSlice,
 } from "@features/instrument/hooks/useInstrumentConfig";
 import { useMergedPresets } from "@features/instrument/hooks/useMergedPresets";
-import { buildPresetCatalog } from "@features/instrument/model/presetCatalog";
-import { useTuningIO } from "@features/instrument/hooks/useTuningIO";
+import {
+  buildPresetCatalog,
+  type PresetsBySystem,
+} from "@features/instrument/model/presetCatalog";
+import type { DefaultTuningTable } from "@features/instrument/model/defaultTunings";
+import {
+  useTuningIO,
+  type TuningSystemsMap,
+} from "@features/instrument/hooks/useTuningIO";
 import { buildInstrumentDomainReturn } from "@shared/lib/domainReturnBuilders";
+
+export type InstrumentDomainInput = {
+  system: { divisions: number };
+  sysNames: readonly string[];
+  systemId: string;
+  setSystemId: (systemId: string) => void;
+  tunings: TuningSystemsMap;
+  factory?: (edo: number) => number;
+  presetMeta: PresetsBySystem | null | undefined;
+  defaultTunings: DefaultTuningTable | null | undefined;
+  presetTunings: PresetsBySystem | null | undefined;
+  noteNaming?: NoteNaming;
+};
+
+export type InstrumentDomain = ReturnType<typeof useInstrumentDomain>;
 
 export function useInstrumentDomain({
   system,
@@ -22,9 +50,8 @@ export function useInstrumentDomain({
   presetMeta,
   defaultTunings,
   presetTunings,
-  confirm,
   noteNaming = "english",
-}) {
+}: InstrumentDomainInput) {
   const instrument = useInstrumentConfig({
     system,
     systemId,
@@ -67,7 +94,6 @@ export function useInstrumentDomain({
   });
 
   const customPackEditor = useCustomTuningPacks({
-    confirm,
     getCurrentTuningPack: customTunings.getCurrentTuningPack,
     saveCustomTuning: customTunings.saveCustomTuning,
     deleteCustomTuning: customTunings.deleteCustomTuning,
@@ -123,10 +149,18 @@ export function useInstrumentDomain({
       customTunings.customTunings,
     ],
   );
-  const { openCreate, openEditSelected } = customPackEditor;
+  const {
+    openCreate,
+    openEditSelected,
+    openManager: openLibrary,
+  } = customPackEditor;
 
   const sharedPayload = useMemo(
-    () => ({
+    (): {
+      instrument: InstrumentPanelState;
+      presets: InstrumentPanelPresets;
+      handlers: InstrumentPanelHandlers;
+    } => ({
       instrument: {
         strings,
         frets,
@@ -156,6 +190,7 @@ export function useInstrumentDomain({
         setNeckFilterMode,
         openCreate,
         openEditSelected,
+        openLibrary,
       },
     }),
     [
@@ -183,11 +218,12 @@ export function useInstrumentDomain({
       setNeckFilterMode,
       openCreate,
       openEditSelected,
+      openLibrary,
     ],
   );
 
   const buildInstrumentControlModelWithReset = useCallback(
-    (resetInstrumentFactory) =>
+    (resetInstrumentFactory: (divisions?: number) => void) =>
       buildInstrumentControlModel({
         instrument: sharedPayload.instrument,
         presets: sharedPayload.presets,
@@ -198,7 +234,7 @@ export function useInstrumentDomain({
   );
 
   const buildInstrumentPanel = useCallback(
-    (resetInstrumentFactory) => ({
+    (resetInstrumentFactory: (divisions?: number) => void) => ({
       contract: PANEL_CONTRACTS.instrument,
       state: sharedPayload.instrument,
       preset: sharedPayload.presets,

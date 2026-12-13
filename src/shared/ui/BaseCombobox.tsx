@@ -5,27 +5,143 @@ import {
   useMemo,
   useRef,
   useState,
+  type Key,
+  type ReactNode,
+  type Ref,
+  type SyntheticEvent,
 } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  useVirtualizer,
+  type VirtualItem,
+  type Virtualizer,
+} from "@tanstack/react-virtual";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
 import { FiStar } from "react-icons/fi";
 import { isHotkey } from "is-hotkey";
 import FloatingListbox from "@shared/ui/FloatingListbox";
-import useCombobox from "@shared/hooks/useCombobox";
-import useFilteredOptions from "@shared/hooks/useFilteredOptions";
+import useCombobox, {
+  type CloseListOptions,
+  type ComboboxListProps,
+  type ComboboxOptionProps,
+  type OptionPropsConfig,
+} from "@shared/hooks/useCombobox";
+import useFilteredOptions, {
+  type FilterTerms,
+} from "@shared/hooks/useFilteredOptions";
 import useVirtualListSizing from "@shared/hooks/useVirtualListSizing";
 import { FAVORITE_OPTION_HOTKEY } from "@shared/hooks/hotkeysTable";
 import { liftFavorites } from "@shared/lib/favorites";
 import {
   selectFavoriteKeys,
   selectToggleFavorite,
+  restoreFavorite,
   useFavoritesStore,
+  type FavoriteScope,
 } from "@shared/store/useFavoritesStore";
+import { showUndoToast } from "@shared/ui/undoToast";
+import { inspectorControlClass } from "@shared/ui/inspectorStyles";
 
 const DEFAULT_VIRTUALIZATION_THRESHOLD = 100;
 
-function assignRef(ref, value) {
+export interface ComboboxSelectMeta {
+  label: string;
+  key: unknown;
+}
+
+export interface ComboboxOptionRenderState {
+  isActive: boolean;
+  isSelected: boolean;
+  index: number;
+  inFavorites: boolean;
+}
+
+export interface RenderOptionItemConfig<T> {
+  key?: Key;
+  className?: string;
+  content?: ReactNode;
+  optionProps?: Omit<OptionPropsConfig<T>, "option">;
+}
+
+export type RenderOptionItem<T> = (
+  option: T,
+  index: number,
+  config?: RenderOptionItemConfig<T>,
+) => ReactNode;
+
+export interface ComboboxVirtualization {
+  enabled: boolean;
+  threshold: number;
+  shouldVirtualize: boolean;
+  viewportHeight: number;
+  rowVirtualizer: Virtualizer<HTMLElement, Element>;
+  listRef: (node: HTMLElement | null) => void;
+  getVirtualItems: () => VirtualItem[];
+  paddingTop: number;
+  paddingBottom: number;
+}
+
+export interface ComboboxListRenderProps<T> {
+  options: readonly T[];
+  favoriteCount: number;
+  activeIndex: number;
+  getOptionProps: (
+    index: number,
+    config?: OptionPropsConfig<T>,
+  ) => ComboboxOptionProps;
+  getOptionId: (index: number) => string;
+  listId: string;
+  listProps: ComboboxListProps;
+  normalizedQuery: string;
+  commitSelection: (option: T | null | undefined) => void;
+  closeList: (options?: CloseListOptions) => void;
+  renderOptionItem: RenderOptionItem<T>;
+  virtualization: ComboboxVirtualization;
+}
+
+export interface BaseComboboxProps<T> {
+  id?: string;
+  value?: unknown;
+  onSelect?: (option: T, meta: ComboboxSelectMeta) => void;
+  options?: readonly T[];
+  getOptionKey?: (option: T) => unknown;
+  getOptionLabel?: (option: T) => string;
+  getFilterTerms?: (option: T) => FilterTerms;
+  renderOption?: (option: T, state: ComboboxOptionRenderState) => ReactNode;
+  renderList?: (props: ComboboxListRenderProps<T>) => ReactNode;
+  placeholder?: string;
+  "aria-labelledby"?: string;
+  className?: string;
+  listClassName?: string;
+  optionClassName?: string;
+  emptyText?: ReactNode;
+  virtualizationThreshold?: number;
+  enableVirtualization?: boolean;
+  orderFilteredOptions?: (options: readonly T[]) => readonly T[];
+  favoritesScope?: FavoriteScope;
+  canFavorite?: (option: T) => boolean;
+}
+
+function readOptionField(option: unknown, field: "value" | "label"): unknown {
+  if (option == null) return undefined;
+  return (option as Record<string, unknown>)[field];
+}
+
+function defaultGetOptionKey(option: unknown): unknown {
+  return (
+    readOptionField(option, "value") ??
+    readOptionField(option, "label") ??
+    option
+  );
+}
+
+function defaultGetOptionLabel(option: unknown): string {
+  const label = readOptionField(option, "label");
+  // oxlint-disable-next-line typescript/no-base-to-string -- fallback label for callers without getOptionLabel
+  return label != null ? String(label) : String(option ?? "");
+}
+
+function assignRef<V>(ref: Ref<V> | undefined, value: V) {
   if (!ref) return;
   if (typeof ref === "function") {
     ref(value);
@@ -37,26 +153,26 @@ function assignRef(ref, value) {
 // Matches the browser's own "bookmark this page" shortcut.
 const isFavoriteHotkey = isHotkey(FAVORITE_OPTION_HOTKEY.combo);
 
-const preventFocusSteal = (event) => {
+const preventFocusSteal = (event: SyntheticEvent) => {
   event.preventDefault();
   event.stopPropagation();
 };
 
 // Fills the scrolled-past (or not-yet-rendered) height of a virtualized list.
-export function VirtualSpacer({ height }) {
+export function VirtualSpacer({ height }: { height: number }) {
   if (!(height > 0)) return null;
   return (
     <li role="presentation" aria-hidden="true" style={{ height, padding: 0 }} />
   );
 }
 
-export default function BaseCombobox({
+export default function BaseCombobox<T>({
   id,
   value,
   onSelect,
   options = [],
-  getOptionKey = (option) => option?.value ?? option?.label ?? option,
-  getOptionLabel = (option) => option?.label ?? String(option ?? ""),
+  getOptionKey = defaultGetOptionKey,
+  getOptionLabel = defaultGetOptionLabel,
   getFilterTerms,
   renderOption,
   renderList,
@@ -73,13 +189,16 @@ export default function BaseCombobox({
   // favourites to the top of the unfiltered list.
   favoritesScope,
   canFavorite,
-}) {
+}: BaseComboboxProps<T>) {
   const { t } = useTranslation();
   const favoriteKeys = useFavoritesStore(
     selectFavoriteKeys(favoritesScope ?? ""),
   );
   const toggleFavorite = useFavoritesStore(selectToggleFavorite);
-  const favoriteKeySet = useMemo(() => new Set(favoriteKeys), [favoriteKeys]);
+  const favoriteKeySet = useMemo(
+    () => new Set<unknown>(favoriteKeys),
+    [favoriteKeys],
+  );
   const [favoriteAnnouncement, setFavoriteAnnouncement] = useState("");
   const selectedOption = useMemo(() => {
     if (value == null) return null;
@@ -102,7 +221,8 @@ export default function BaseCombobox({
   const selectedLabel = selectedOption
     ? getOptionLabel(selectedOption)
     : value
-      ? String(value)
+      ? // oxlint-disable-next-line typescript/no-base-to-string -- value is a primitive option key
+        String(value)
       : "";
 
   const previousSelectionRef = useRef({
@@ -110,7 +230,7 @@ export default function BaseCombobox({
     label: selectedLabel,
   });
 
-  const listElementRef = useRef(null);
+  const listElementRef = useRef<HTMLElement | null>(null);
   const [debouncedInputValue, setDebouncedInputValue] = useState("");
 
   const {
@@ -130,7 +250,7 @@ export default function BaseCombobox({
     closeList,
     setOptions,
     listProps,
-  } = useCombobox({
+  } = useCombobox<T>({
     id,
     selectedKey,
     getOptionKey: (opt) => getOptionKey(opt),
@@ -149,7 +269,7 @@ export default function BaseCombobox({
   }, [inputValue]);
 
   const { filteredOptions: matchedOptions, normalizedQuery } =
-    useFilteredOptions({
+    useFilteredOptions<T>({
       options,
       inputValue: debouncedInputValue,
       isFiltering,
@@ -167,7 +287,8 @@ export default function BaseCombobox({
 
   // Order by the favourites as they were when the list opened, so starring
   // a row doesn't move it out from under the pointer.
-  const [openFavoriteKeySet, setOpenFavoriteKeySet] = useState(null);
+  const [openFavoriteKeySet, setOpenFavoriteKeySet] =
+    useState<Set<unknown> | null>(null);
   if (isOpen && openFavoriteKeySet === null) {
     setOpenFavoriteKeySet(favoriteKeySet);
   } else if (!isOpen && openFavoriteKeySet !== null) {
@@ -197,18 +318,30 @@ export default function BaseCombobox({
   );
 
   const isFavoritable = useCallback(
-    (option) => Boolean(favoritesScope) && (canFavorite?.(option) ?? true),
+    (option: T) => Boolean(favoritesScope) && (canFavorite?.(option) ?? true),
     [favoritesScope, canFavorite],
   );
 
   // Shared by the star button and the keyboard shortcut; the live region
   // announces it since focus stays on the input.
   const toggleOptionFavorite = useCallback(
-    (option) => {
+    (option: T) => {
       if (!isFavoritable(option)) return;
       const key = getOptionKey(option);
       const name = getOptionLabel(option);
-      toggleFavorite(favoritesScope, key);
+      if (favoritesScope && typeof key === "string") {
+        const before =
+          useFavoritesStore.getState().favorites[favoritesScope] ?? [];
+        toggleFavorite(favoritesScope, key);
+        if (before.includes(key)) {
+          const after = useFavoritesStore.getState().favorites[favoritesScope];
+          showUndoToast(
+            t("common.favoriteRemoved", { name }),
+            () => restoreFavorite(favoritesScope, key, before, after),
+            `favorite-${favoritesScope}`,
+          );
+        }
+      }
       setFavoriteAnnouncement(
         t(
           favoriteKeySet.has(key)
@@ -271,7 +404,7 @@ export default function BaseCombobox({
   }, [selectedKey, selectedLabel, closeList, setInputValue]);
 
   const commitSelection = useCallback(
-    (option) => {
+    (option: T | null | undefined) => {
       if (!option) return;
       const label = getOptionLabel(option);
       onSelect?.(option, { label, key: getOptionKey(option) });
@@ -307,7 +440,7 @@ export default function BaseCombobox({
     isOpen && activeIndex >= 0 ? getOptionId(activeIndex) : undefined;
 
   const renderOptionItem = useCallback(
-    (option, index, config = {}) => {
+    (option: T, index: number, config: RenderOptionItemConfig<T> = {}) => {
       const optionKey = getOptionKey(option);
       const isSelected = optionKey === selectedKey;
       const isActive = index === activeIndex;
@@ -321,7 +454,7 @@ export default function BaseCombobox({
 
       return (
         <li
-          key={config.key ?? optionKey}
+          key={config.key ?? String(optionKey)}
           aria-selected={isSelected}
           {...optionProps}
           className={clsx(
@@ -387,7 +520,7 @@ export default function BaseCombobox({
   );
 
   const setListRef = useCallback(
-    (node) => {
+    (node: HTMLElement | null) => {
       listElementRef.current = node ?? null;
       assignRef(listProps?.ref, node ?? null);
     },
@@ -401,7 +534,7 @@ export default function BaseCombobox({
     listViewportWidth > 0;
 
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual can't be memoized by the React Compiler, which gv doesn't use
-  const rowVirtualizer = useVirtualizer({
+  const rowVirtualizer = useVirtualizer<HTMLElement, Element>({
     count: filteredOptions.length,
     getScrollElement: () => listElementRef.current,
     estimateSize: estimateOptionHeight,
@@ -425,7 +558,7 @@ export default function BaseCombobox({
       : 0;
 
   const virtualization = useMemo(
-    () => ({
+    (): ComboboxVirtualization => ({
       enabled: enableVirtualization,
       threshold: virtualizationThreshold,
       shouldVirtualize,
@@ -449,7 +582,7 @@ export default function BaseCombobox({
   );
 
   const mergedListProps = useMemo(
-    () => ({
+    (): ComboboxListProps => ({
       ...listProps,
       ref: setListRef,
     }),
@@ -460,14 +593,14 @@ export default function BaseCombobox({
     <div
       {...rootProps}
       ref={rootRef}
-      className={clsx("tv-combobox", className)}
+      className={clsx("relative min-w-0", className)}
     >
       <input
         {...restInputProps}
         id={inputId}
         type="text"
         role="combobox"
-        className={clsx("tv-combobox__input", inputClassName)}
+        className={clsx(inspectorControlClass, "pr-8", inputClassName)}
         autoComplete="off"
         spellCheck={false}
         placeholder={placeholder}
@@ -479,6 +612,12 @@ export default function BaseCombobox({
         aria-haspopup="listbox"
         aria-labelledby={ariaLabelledby}
       />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
+      >
+        {"\u25BE"}
+      </span>
       {favoritesScope ? (
         <span className="tv-u-visually-hidden" aria-live="polite">
           {favoriteAnnouncement}
@@ -536,7 +675,7 @@ export default function BaseCombobox({
                 </>
               ) : (
                 filteredOptions.map((option, index) => (
-                  <Fragment key={getOptionKey(option)}>
+                  <Fragment key={String(getOptionKey(option))}>
                     {favoriteCount > 0 && index === 0 ? (
                       <li role="presentation" className="tv-combobox__group">
                         {t("common.favorites")}

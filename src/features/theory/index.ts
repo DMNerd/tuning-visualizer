@@ -1,4 +1,7 @@
-export { default as TheoryPanelContainer } from "@features/theory/containers/TheoryPanelContainer";
+export {
+  ChordPanelContainer,
+  ScalePanelContainer,
+} from "@features/theory/containers/TheoryPanelContainer";
 export { useTheoryDomain } from "@features/theory/hooks/useTheoryDomain";
 export { useScaleAndChord } from "@features/theory/hooks/useScaleAndChord";
 export {

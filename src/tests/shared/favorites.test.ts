@@ -5,35 +5,38 @@ import {
   MemoryStorage,
   importFresh,
   rehydrateFresh,
-} from "../helpers/storeTestUtils.js";
+} from "../helpers/storeTestUtils";
 
 import { liftFavorites } from "@shared/lib/favorites";
 import { STORAGE_KEYS } from "@shared/lib/storage/storageKeys";
+import type * as FavoritesStoreModule from "@shared/store/useFavoritesStore";
 
 const storage = new MemoryStorage();
 globalThis.localStorage = storage;
 globalThis.sessionStorage = new MemoryStorage();
 
-const STORE_PATH = "@shared/store/useFavoritesStore.js";
+const STORE_PATH = "@shared/store/useFavoritesStore.ts";
 
-test("liftFavorites moves favourites first and keeps list order", () => {
-  const isFavorite = (option) => option === "c" || option === "a";
+type FavoritesModule = typeof FavoritesStoreModule;
+
+void test("liftFavorites moves favourites first and keeps list order", () => {
+  const isFavorite = (option: string) => option === "c" || option === "a";
   assert.deepEqual(liftFavorites(["a", "b", "c", "d"], isFavorite), {
     options: ["a", "c", "b", "d"],
     favoriteCount: 2,
   });
 });
 
-test("liftFavorites returns the same array when nothing is starred", () => {
+void test("liftFavorites returns the same array when nothing is starred", () => {
   const options = ["a", "b"];
   const result = liftFavorites(options, () => false);
   assert.equal(result.options, options);
   assert.equal(result.favoriteCount, 0);
 });
 
-test("toggleFavorite stars and unstars per scope", async () => {
+void test("toggleFavorite stars and unstars per scope", async () => {
   storage.clear();
-  const { useFavoritesStore } = await importFresh(STORE_PATH);
+  const { useFavoritesStore } = await importFresh<FavoritesModule>(STORE_PATH);
   const { toggleFavorite } = useFavoritesStore.getState();
 
   toggleFavorite("scale", "12-TET-Major");
@@ -47,7 +50,7 @@ test("toggleFavorite stars and unstars per scope", async () => {
   });
 });
 
-test("favourites persist globally and drop malformed entries", async () => {
+void test("favourites persist globally and drop malformed entries", async () => {
   storage.clear();
   storage.setItem(
     STORAGE_KEYS.FAVORITES,
@@ -57,7 +60,10 @@ test("favourites persist globally and drop malformed entries", async () => {
     }),
   );
 
-  const store = await rehydrateFresh(STORE_PATH, "useFavoritesStore");
+  const store = await rehydrateFresh<FavoritesModule["useFavoritesStore"]>(
+    STORE_PATH,
+    "useFavoritesStore",
+  );
   assert.deepEqual(store.getState().favorites, { preset: ["6:Drop D"] });
 
   store.getState().resetFavorites();

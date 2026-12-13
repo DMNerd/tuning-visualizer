@@ -1,5 +1,5 @@
 // App-wide i18next setup. Import this module once, before the app renders
-// (src/app/main.jsx does). Translators: see docs/translating.md.
+// (src/app/main.tsx does). Translators: see docs/translating.md.
 //
 // Translations are bundled rather than fetched, so every language works
 // offline (the app is a PWA) and nothing suspends on first render.

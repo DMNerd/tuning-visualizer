@@ -1,0 +1,71 @@
+/* Tailwind theme mapped onto the runtime tokens in tokens.css,
+   so utilities follow the light/dark switch. Preflight is not loaded
+   while the legacy layout.css is still in use. */
+@theme inline {
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-board: var(--board);
+  --color-accent: var(--accent);
+  --color-root: var(--root);
+  --color-note: var(--note);
+  --color-note-micro: var(--note-micro);
+  --color-card: var(--card-bg);
+  --color-card-line: var(--card-border);
+  --color-focus: var(--focus-ring);
+  --color-selection: var(--selection-bg);
+  --color-on-root: var(--on-root);
+  --color-accent-text: var(--accent-text);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-line-soft: var(--line-soft);
+  --color-control-line: var(--control-line);
+  --color-input-line: var(--input-line);
+  --color-raised: var(--raised);
+  --color-accent-tint: var(--accent-tint);
+  --color-accent-tint-line: var(--accent-tint-line);
+  --color-success-text: var(--success-text);
+  --color-faint: var(--faint);
+  --color-dim: var(--dim);
+  --color-chip: var(--chip);
+  --color-fg-soft: var(--fg-soft);
+  --color-danger-fill: var(--danger-fill);
+  --color-danger-line: var(--danger-line);
+  --color-danger-tint: var(--danger-tint);
+  --color-warn-tint: var(--warn-tint);
+  --color-warn-text: var(--warn-text);
+  --color-note-text: var(--note-text);
+  --color-aside: var(--aside);
+  --color-code-bg: var(--code-bg);
+  --color-code-fg: var(--code-fg);
+  --color-card-selected: var(--card-selected);
+  --color-accent-soft: var(--accent-soft);
+  --color-success-tint: var(--success-tint);
+  --color-block-violet: var(--block-violet);
+
+  --radius-control: var(--control-radius);
+  --radius-card: var(--card-radius);
+
+  --text-xs: var(--font-xs);
+  --text-sm: var(--font-sm);
+  --text-body: var(--font-body);
+  --text-control: var(--font-control);
+  --text-lg: var(--font-lg);
+
+  --ease-tv: var(--ease);
+}
+
+@theme static {
+  --font-sans:
+    "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk Variable", "Space Grotesk", var(--font-sans);
+  --font-mono:
+    "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo,
+    monospace;
+
+  --breakpoint-phone: 30rem;
+  --breakpoint-tablet: 56.25rem;
+  --breakpoint-desk: 75rem;
+}

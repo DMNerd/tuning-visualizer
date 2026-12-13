@@ -1,4 +1,8 @@
-import { buildFretLabel } from "@shared/lib/fretLabels";
+import {
+  buildFretLabel,
+  type BuildFretLabelOptions,
+} from "@shared/lib/fretLabels";
+import type { DisplayPrefs } from "@shared/config/appDefaults";
 import {
   isNoteVisible,
   resolveNoteFill,
@@ -12,10 +16,121 @@ import {
 import {
   MARKER_FONT_MAX,
   MARKER_FONT_MIN,
+  type FitLabelFn,
+  type MeasureWidthFn,
 } from "@features/fretboard/model/labelFit";
+import type { FretMarker } from "@features/fretboard/model/labelPlacement";
 
 const ROOT_NOTE_RADIUS_MULTIPLIER = 1.1;
 const CHORD_NOTE_RADIUS_MULTIPLIER = 1.05;
+
+export type NotePlacementMode = "between" | "onFret";
+
+export interface NoteSlot {
+  key: string;
+  s: number;
+  f: number;
+  sf: number;
+  step: number;
+  cy: number;
+  cx: number;
+  isOpen: boolean;
+}
+
+export interface BaseNote extends NoteSlot {
+  pc: number;
+  isRoot: boolean;
+  isStandard: boolean;
+  isMicro: boolean;
+  inChord: boolean;
+  isChordRoot: boolean;
+  isChordOutsideScale: boolean;
+  r: number;
+  fill: string;
+  label: string;
+  shapeSplitFills?: string[];
+  splitByShape?: boolean;
+  shapeRegionIndex?: number;
+}
+
+export interface RenderedNote extends BaseNote {
+  renderedLabel?: string | null;
+  renderedLabelLines?: [string, string] | null;
+  noteFontSize?: number;
+  splitEnharmonic?: boolean;
+}
+
+export interface NoteDisplayOptions {
+  show: DisplayPrefs["show"];
+  showOpen: boolean;
+  hideNonChord: boolean;
+  openOnlyInMode: DisplayPrefs["openOnlyInMode"];
+  showAllNotes: boolean;
+  colorByDegree: boolean;
+  colorByShape?: boolean;
+}
+
+export interface BetweenVisibleFretsInput {
+  frets: number;
+  visibleFrets: readonly number[];
+  betweenFretsX: (fret: number) => number;
+  wireX: (fret: number) => number;
+  capoFret: number;
+  nutW: number;
+}
+
+export interface OpenPcByStringInput {
+  strings: number;
+  tuning: readonly string[];
+  startFretFor: (string: number) => number;
+  divisions: number;
+  pcForName: (name: string) => number;
+}
+
+export interface NoteGeometryInput {
+  strings: number;
+  frets: number;
+  startFretFor: (string: number) => number;
+  yForString: (string: number) => number;
+  isFretHidden: (fret: number) => boolean;
+  openXForString: (string: number) => number;
+  notePlacementMode: NotePlacementMode;
+  wireX: (fret: number) => number;
+  betweenVisibleFretsX: (fret: number) => number;
+}
+
+export interface RenderedNotesInput {
+  noteGeometry: readonly NoteSlot[];
+  openPcByString: readonly number[];
+  divisions: number;
+  strings: number;
+  accidental: DisplayPrefs["accidental"];
+  activeIntervals: readonly number[];
+  scaleSet: ReadonlySet<number>;
+  rootIx: number;
+  chordPCs: ReadonlySet<number> | null | undefined;
+  chordRootPc: number | null | undefined;
+  display: NoteDisplayOptions;
+  dotSize: number;
+  degreeForPc: (pc: number) => number | null;
+  labelFor: (pc: number, fret: number) => string;
+  microLabelOpts: BuildFretLabelOptions;
+  fitLabel: FitLabelFn;
+  measureWidth: MeasureWidthFn;
+}
+
+export interface FretMarkersInput {
+  visibleFrets: readonly number[];
+  divisions: number;
+  microLabelOpts: BuildFretLabelOptions;
+  betweenVisibleFretsX: (fret: number) => number;
+  padLeft: number;
+  boardEndX: number;
+  wireX: (fret: number) => number;
+  capoFret: number;
+  fitLabel: FitLabelFn;
+  measureWidth: MeasureWidthFn;
+}
 
 /**
  * X position of the note slot of every fret, centered between the fret wire
@@ -29,7 +144,7 @@ export function buildBetweenVisibleFretsX({
   wireX,
   capoFret,
   nutW,
-}) {
+}: BetweenVisibleFretsInput): number[] {
   const xByFret = Array.from({ length: frets + 1 }, (_, fret) =>
     betweenFretsX(fret),
   );
@@ -61,7 +176,7 @@ export function buildOpenPcByString({
   startFretFor,
   divisions,
   pcForName,
-}) {
+}: OpenPcByStringInput): number[] {
   const N = Math.max(1, divisions);
   return Array.from(
     { length: strings },
@@ -83,8 +198,8 @@ export function buildNoteGeometry({
   notePlacementMode,
   wireX,
   betweenVisibleFretsX,
-}) {
-  const out = [];
+}: NoteGeometryInput): NoteSlot[] {
+  const out: NoteSlot[] = [];
   for (let s = 0; s < strings; s += 1) {
     const sf = startFretFor(s);
     const cy = yForString(s);
@@ -127,11 +242,11 @@ export function buildRenderedNotes({
   microLabelOpts,
   fitLabel,
   measureWidth,
-}) {
+}: RenderedNotesInput): RenderedNote[] {
   if (!activeIntervals.length) return [];
   const N = divisions;
-  const hasChord = Boolean(chordPCs);
-  const baseNotes = [];
+  const hasChord = chordPCs != null;
+  const baseNotes: BaseNote[] = [];
 
   for (const slot of noteGeometry) {
     const pc = (openPcByString[slot.s] + slot.step) % N;
@@ -222,8 +337,8 @@ export function buildFretMarkers({
   capoFret,
   fitLabel,
   measureWidth,
-}) {
-  const baseMarkers = visibleFrets.map((f, index) => {
+}: FretMarkersInput): FretMarker[] {
+  const baseMarkers = visibleFrets.map((f, index): FretMarker => {
     const leftBoundary =
       index === 0 ? padLeft : (wireX(visibleFrets[index - 1]) + wireX(f)) / 2;
     const rightBoundary =

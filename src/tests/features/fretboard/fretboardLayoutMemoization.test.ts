@@ -4,10 +4,21 @@ import fs from "node:fs";
 import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { useFretboardLayout } from "@features/fretboard/hooks/useFretboardLayout";
+import {
+  useFretboardLayout,
+  type FretboardLayoutInput,
+} from "@features/fretboard/hooks/useFretboardLayout";
+import type { StringMeta } from "@domain/meta/meta";
 import "@shared/i18n";
 
-function LayoutProbe(props) {
+interface LayoutSnapshot {
+  startFret: number;
+  stringStartX: number;
+  openX: number;
+  fretDelta: number;
+}
+
+function LayoutProbe(props: FretboardLayoutInput) {
   const layout = useFretboardLayout(props);
   const snapshot = JSON.stringify({
     startFret: layout.startFretFor(0),
@@ -19,7 +30,10 @@ function LayoutProbe(props) {
   return React.createElement("div", { "data-layout-snapshot": snapshot }, null);
 }
 
-function renderLayoutSnapshot(stringMeta, dotSize = 14) {
+function renderLayoutSnapshot(
+  stringMeta: StringMeta[] | null,
+  dotSize = 14,
+): LayoutSnapshot {
   const markup = renderToStaticMarkup(
     React.createElement(LayoutProbe, {
       frets: 12,
@@ -32,13 +46,14 @@ function renderLayoutSnapshot(stringMeta, dotSize = 14) {
   const payload = markup.match(/data-layout-snapshot="([^"]+)"/)?.[1];
   assert.ok(payload, "expected JSON payload from LayoutProbe");
   const decoded = payload
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#x27;", "'")
-    .replaceAll("&amp;", "&");
-  return JSON.parse(decoded);
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;/g, "'")
+    .replace(/&amp;/g, "&");
+  const parsed: unknown = JSON.parse(decoded);
+  return parsed as LayoutSnapshot;
 }
 
-test("layout values update immediately when stringMeta changes", () => {
+void test("layout values update immediately when stringMeta changes", () => {
   const baseline = renderLayoutSnapshot(null);
   const shifted = renderLayoutSnapshot([{ index: 0, startFret: 3 }]);
 
@@ -50,9 +65,9 @@ test("layout values update immediately when stringMeta changes", () => {
   assert.ok(shifted.openX > baseline.openX);
 });
 
-test("useFretboardLayout derives metaByIndex during render via useMemo", () => {
+void test("useFretboardLayout derives metaByIndex during render via useMemo", () => {
   const hookPath = path.resolve(
-    "src/features/fretboard/hooks/useFretboardLayout.js",
+    "src/features/fretboard/hooks/useFretboardLayout.ts",
   );
   const source = fs.readFileSync(hookPath, "utf8");
 
@@ -64,7 +79,7 @@ test("useFretboardLayout derives metaByIndex during render via useMemo", () => {
   assert.doesNotMatch(source, /useState\(/);
 });
 
-test("dot size scales equal fret spacing", () => {
+void test("dot size scales equal fret spacing", () => {
   const compact = renderLayoutSnapshot(null, 10);
   const roomy = renderLayoutSnapshot(null, 22);
 

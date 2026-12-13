@@ -1,8 +1,11 @@
-import { Fragment, useCallback, useMemo } from "react";
+import { Fragment, useCallback, useMemo, type SyntheticEvent } from "react";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
 import { FiGrid } from "react-icons/fi";
-import BaseCombobox from "@shared/ui/BaseCombobox";
+import BaseCombobox, {
+  type ComboboxListRenderProps,
+  type ComboboxOptionRenderState,
+} from "@shared/ui/BaseCombobox";
 import PresetBadgeList from "@features/instrument/components/PresetBadgeList";
 import {
   isBuiltInPreset,
@@ -11,17 +14,32 @@ import {
 import {
   groupPresetsByStringCount,
   presetEntryKey,
+  type PresetCatalogEntry,
 } from "@features/instrument/model/presetCatalog";
 import { usePresetCatalogEntries } from "@features/instrument/hooks/usePresetCatalogEntries";
 
-const preventBlur = (event) => event.preventDefault();
+export type PresetPickerProps = {
+  id?: string;
+  presetCatalog: readonly PresetCatalogEntry[] | null | undefined;
+  currentStrings: number;
+  selectedPreset: string;
+  onSelectEntry?: (entry: PresetCatalogEntry) => void;
+  onOpenLibrary?: () => void;
+  placeholder?: string;
+  ariaLabelledBy?: string;
+};
+
+const preventBlur = (event: SyntheticEvent) => event.preventDefault();
 
 // Factory/saved defaults already lead their group, so they aren't starrable.
-const canFavoritePreset = (entry) => !isBuiltInPreset(entry.name);
+const canFavoritePreset = (entry: PresetCatalogEntry) =>
+  !isBuiltInPreset(entry.name);
 
 // Keeps each string-count group contiguous (so keyboard order matches the
 // rendered groups) while the top search hit's group stays first.
-function orderByStringCountGroup(options) {
+function orderByStringCountGroup(
+  options: readonly PresetCatalogEntry[],
+): PresetCatalogEntry[] {
   return groupPresetsByStringCount(options).flatMap(([, entries]) => entries);
 }
 
@@ -31,10 +49,10 @@ export default function PresetPicker({
   currentStrings,
   selectedPreset,
   onSelectEntry,
-  onOpenGallery,
+  onOpenLibrary,
   placeholder,
   ariaLabelledBy,
-}) {
+}: PresetPickerProps) {
   const { t } = useTranslation();
   const {
     entries: options,
@@ -50,20 +68,26 @@ export default function PresetPicker({
     return options.some((entry) => entry.key === key) ? key : selectedPreset;
   }, [options, currentStrings, selectedPreset]);
 
-  const getOptionKey = useCallback((entry) => entry.key, []);
+  const getOptionKey = useCallback(
+    (entry: PresetCatalogEntry) => entry.key,
+    [],
+  );
   const getOptionLabel = useCallback(
-    (entry) => presetDisplayName(t, entry.name),
+    (entry: PresetCatalogEntry) => presetDisplayName(t, entry.name),
     [t],
   );
   const handleOptionSelect = useCallback(
-    (entry) => {
+    (entry: PresetCatalogEntry) => {
       if (typeof entry?.name !== "string") return;
       onSelectEntry?.(entry);
     },
     [onSelectEntry],
   );
   const renderOption = useCallback(
-    (entry, { isActive, inFavorites }) => (
+    (
+      entry: PresetCatalogEntry,
+      { isActive, inFavorites }: ComboboxOptionRenderState,
+    ) => (
       <div
         className={clsx("tv-preset-picker__option", {
           "is-active": isActive,
@@ -100,7 +124,7 @@ export default function PresetPicker({
       listProps,
       renderOptionItem,
       closeList,
-    }) => (
+    }: ComboboxListRenderProps<PresetCatalogEntry>) => (
       <ul
         {...listProps}
         className="tv-combobox__list tv-preset-picker__list"
@@ -133,7 +157,7 @@ export default function PresetPicker({
             {renderOptionItem(entry, index)}
           </Fragment>
         ))}
-        {onOpenGallery ? (
+        {onOpenLibrary ? (
           <li role="presentation" className="tv-preset-picker__footer">
             <button
               type="button"
@@ -148,7 +172,7 @@ export default function PresetPicker({
                 if (document.activeElement instanceof HTMLElement) {
                   document.activeElement.blur();
                 }
-                onOpenGallery();
+                onOpenLibrary();
               }}
             >
               <FiGrid aria-hidden />
@@ -158,7 +182,7 @@ export default function PresetPicker({
         ) : null}
       </ul>
     ),
-    [ariaLabelledBy, currentStrings, onOpenGallery, t],
+    [ariaLabelledBy, currentStrings, onOpenLibrary, t],
   );
 
   return (

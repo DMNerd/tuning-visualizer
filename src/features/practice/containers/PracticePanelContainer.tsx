@@ -2,9 +2,22 @@ import { ErrorBoundary } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
 
 import ErrorFallback from "@shared/ui/ErrorFallback";
-import Section from "@shared/ui/Section";
+import { InspectorDivider, InspectorPanel } from "@shared/ui/Inspector";
 import MetronomeControls from "@features/practice/components/MetronomeControls";
 import { TrainingRoutinesControls } from "@features/training";
+import type { TrainingRoutinesControlsProps } from "@features/training/components/TrainingRoutinesControls";
+import type { MetronomeControlModel } from "@features/practice/model/controlModel";
+import type { MetronomePrefs } from "@shared/config/appDefaults";
+
+export interface PracticePanelContainerProps {
+  metronome: Pick<MetronomePrefs, "bpm" | "timeSig" | "subdivision"> & {
+    isPlaying: boolean;
+  };
+  controlModel: MetronomeControlModel;
+  reset: { resetPracticeCounters: () => void };
+  routinePlayback?: TrainingRoutinesControlsProps["routinePlayback"];
+  routineLiveDefaults?: TrainingRoutinesControlsProps["liveDefaults"];
+}
 
 export default function PracticePanelContainer({
   metronome,
@@ -12,7 +25,7 @@ export default function PracticePanelContainer({
   reset,
   routinePlayback,
   routineLiveDefaults,
-}) {
+}: PracticePanelContainerProps) {
   const { t } = useTranslation();
   return (
     <ErrorBoundary
@@ -25,21 +38,18 @@ export default function PracticePanelContainer({
       ]}
       onReset={reset.resetPracticeCounters}
     >
-      <Section
-        id="metronome-training-controls"
-        title={t("practice.title")}
-        size="sm"
-      >
+      <InspectorPanel id="metronome-controls" title={t("practice.title")}>
         <MetronomeControls
           state={controlModel.state}
           actions={controlModel.actions}
           meta={controlModel.meta}
         />
+        <InspectorDivider />
         <TrainingRoutinesControls
           routinePlayback={routinePlayback}
           liveDefaults={routineLiveDefaults}
         />
-      </Section>
+      </InspectorPanel>
     </ErrorBoundary>
   );
 }

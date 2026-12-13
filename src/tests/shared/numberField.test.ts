@@ -3,8 +3,21 @@ import assert from "node:assert/strict";
 import { commitNumberField } from "@shared/hooks/useNumberField";
 
 // Runs commitNumberField and captures everything it reported.
-function runCommit({ textValue, min, max }) {
-  const result = { error: "", text: "", submitted: null };
+function runCommit({
+  textValue,
+  min,
+  max,
+}: {
+  textValue: string;
+  min: number;
+  max: number;
+}) {
+  const result: {
+    error: string;
+    text: string;
+    submitted: number | null;
+    ok?: boolean;
+  } = { error: "", text: "", submitted: null };
   result.ok = commitNumberField({
     textValue,
     min,
@@ -22,7 +35,7 @@ function runCommit({ textValue, min, max }) {
   return result;
 }
 
-test("commitNumberField submits valid in-range values", () => {
+void test("commitNumberField submits valid in-range values", () => {
   const { ok, submitted, text, error } = runCommit({
     textValue: "42",
     min: 20,
@@ -35,7 +48,7 @@ test("commitNumberField submits valid in-range values", () => {
   assert.equal(error, "");
 });
 
-test("commitNumberField rejects invalid numeric input", () => {
+void test("commitNumberField rejects invalid numeric input", () => {
   const { ok, submitted, error } = runCommit({
     textValue: "abc",
     min: 1,
@@ -47,7 +60,7 @@ test("commitNumberField rejects invalid numeric input", () => {
   assert.equal(error, "Please enter a number between 1 and 10.");
 });
 
-test("commitNumberField clamps out-of-range values and reports adjustment", () => {
+void test("commitNumberField clamps out-of-range values and reports adjustment", () => {
   const { ok, submitted, text, error } = runCommit({
     textValue: "500",
     min: 20,
@@ -60,8 +73,8 @@ test("commitNumberField clamps out-of-range values and reports adjustment", () =
   assert.equal(error, "Allowed range is 20–300. Adjusted to 300.");
 });
 
-test("commitNumberField accepts rawOverride for keyed commits", () => {
-  let submitted = null;
+void test("commitNumberField accepts rawOverride for keyed commits", () => {
+  let submitted: number | null = null;
 
   const ok = commitNumberField({
     rawOverride: 9,

@@ -4,19 +4,37 @@ import {
   germanToEnglishNoteName,
   renderNoteName,
 } from "@domain/theory/notation";
-import { nameToPc, pcToName } from "@domain/theory/tonalAdapter";
+import {
+  nameToPc,
+  pcToName,
+  type Accidental,
+} from "@domain/theory/tonalAdapter";
+import type { DisplayPrefs } from "@shared/config/appDefaults";
 
-function getDisplayAccidentals(accidental) {
+export type DisplayAccidental = DisplayPrefs["accidental"];
+
+export interface PitchSystem {
+  divisions: number;
+}
+
+export interface PitchMapping {
+  pcForName: (name: string) => number;
+  nameForPc: (pc: number) => string;
+}
+
+function getDisplayAccidentals(
+  accidental: DisplayAccidental,
+): [Accidental, Accidental] {
   if (accidental === "both") return ["sharp", "flat"];
   return accidental === "flat" ? ["flat", "sharp"] : ["sharp", "flat"];
 }
 
 export function nameForPcWithDisplayAccidentals(
-  system,
-  pc,
-  accidental = "sharp",
+  system: PitchSystem,
+  pc: number,
+  accidental: DisplayAccidental = "sharp",
   noteNaming = "english",
-) {
+): string {
   const [primaryAccidental, secondaryAccidental] =
     getDisplayAccidentals(accidental);
   const primary = renderNoteName(
@@ -33,13 +51,13 @@ export function nameForPcWithDisplayAccidentals(
 }
 
 export function buildNameToPcMap(
-  system,
+  system: PitchSystem,
   noteNaming = "english",
-  accidental = "sharp",
-) {
-  const map = new Map();
+  accidental: DisplayAccidental = "sharp",
+): Map<string, number> {
+  const map = new Map<string, number>();
   for (let pc = 0; pc < system.divisions; pc++) {
-    for (const acc of ["sharp", "flat"]) {
+    for (const acc of ["sharp", "flat"] as const) {
       const canonical = pcToName(pc, system.divisions, acc);
       for (const alias of buildNoteAliases(canonical)) {
         map.set(alias, pc);
@@ -72,7 +90,11 @@ const LEGACY_PC_NAME = /^N(\d+)$/;
  * theory engine parses ("↑Db", "Db↑", "^C", "C##", German "Desih"), then the legacy
  * "N<pc>" names. Unknown names are pitch class 0.
  */
-export function resolvePcForName(nameToPcMap, name, divisions) {
+export function resolvePcForName(
+  nameToPcMap: ReadonlyMap<string, number>,
+  name: string,
+  divisions: number,
+): number {
   const known = nameToPcMap.get(name);
   if (typeof known === "number") return known;
   if (typeof name !== "string" || !name) return 0;
@@ -89,22 +111,24 @@ export function resolvePcForName(nameToPcMap, name, divisions) {
 
 /**
  * Maps between note-name spellings and pitch classes for a given tuning system.
- * Exposes:
- *  - pcForName(name) → number
- *  - nameForPc(pc) → string (using current accidental preference)
  */
-export function usePitchMapping(system, accidental, noteNaming = "english") {
+export function usePitchMapping(
+  system: PitchSystem,
+  accidental: DisplayAccidental,
+  noteNaming = "english",
+): PitchMapping {
   const nameToPcMap = useMemo(() => {
     return buildNameToPcMap(system, noteNaming, accidental);
   }, [system, noteNaming, accidental]);
 
   const pcForName = useCallback(
-    (name) => resolvePcForName(nameToPcMap, name, system.divisions),
+    (name: string) => resolvePcForName(nameToPcMap, name, system.divisions),
     [nameToPcMap, system.divisions],
   );
 
   const nameForPc = useCallback(
-    (pc) => nameForPcWithDisplayAccidentals(system, pc, accidental, noteNaming),
+    (pc: number) =>
+      nameForPcWithDisplayAccidentals(system, pc, accidental, noteNaming),
     [system, accidental, noteNaming],
   );
 

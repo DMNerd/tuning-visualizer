@@ -4,11 +4,60 @@ import { toast } from "react-hot-toast";
 import i18n from "@shared/i18n";
 
 import { PRESET_TUNINGS } from "@domain/presets/presetState";
+import type { TuningArray } from "@domain/presets/presets";
+import type { MetronomePrefs } from "@shared/config/appDefaults";
 import { applyResolvedTuning } from "@shared/lib/applyResolvedTuning";
 import { useMetronomePrefsStore } from "@features/practice/store/useMetronomePrefsStore";
 import { advancePlaybackBeat } from "@features/training/model/routinePlaybackEngine";
-import { nameForRootPc } from "@features/training/model/routine";
+import {
+  nameForRootPc,
+  type Routine,
+  type RoutineScaleBlock,
+} from "@features/training/model/routine";
 import { useRoutinePlaybackStore } from "@features/training/store/useRoutinePlaybackStore";
+
+const PRESET_TUNINGS_BY_SYSTEM: Partial<
+  Record<string, Partial<Record<number, Readonly<Record<string, TuningArray>>>>>
+> = PRESET_TUNINGS;
+
+type ResolvedTuningArgs = Parameters<typeof applyResolvedTuning>[0];
+
+export interface RoutinePlaybackTheoryDomain {
+  system?: {
+    nameForPc?: (pc: number) => string;
+    setRoot?: (root: string) => void;
+    setSystemId?: ResolvedTuningArgs["setSystemId"];
+  };
+  scale?: {
+    setScale?: (scale: string) => void;
+  };
+}
+
+export interface RoutinePlaybackInstrumentDomain {
+  instrumentActions?: {
+    setStrings?: ResolvedTuningArgs["setStrings"];
+    setTuning?: ResolvedTuningArgs["setTuning"];
+    setTuningAtomic?: ResolvedTuningArgs["setTuningAtomic"];
+  };
+  presets?: {
+    setPreset?: (presetName: string) => void;
+  };
+}
+
+export interface UseRoutinePlaybackOptions {
+  theoryDomain?: RoutinePlaybackTheoryDomain | null;
+  instrumentDomain?: RoutinePlaybackInstrumentDomain | null;
+  startMetronome?: () => Promise<void> | void;
+  stopMetronome?: () => void;
+  subscribeBeat?: (listener: () => void) => () => void;
+}
+
+export interface RoutinePlaybackControls {
+  play: (routine: Routine | null | undefined) => void;
+  pause: () => void;
+  resume: () => void;
+  stop: () => void;
+}
 
 /**
  * Orchestrates routine playback by taking over the shared Metronome engine
@@ -33,14 +82,14 @@ export function useRoutinePlayback({
   startMetronome,
   stopMetronome,
   subscribeBeat,
-}) {
+}: UseRoutinePlaybackOptions): RoutinePlaybackControls {
   const theoryDomainRef = useLatest(theoryDomain);
   const instrumentDomainRef = useLatest(instrumentDomain);
   const startMetronomeRef = useLatest(startMetronome);
   const stopMetronomeRef = useLatest(stopMetronome);
   const subscribeBeatRef = useLatest(subscribeBeat);
 
-  const unsubscribeBeatRef = useRef(null);
+  const unsubscribeBeatRef = useRef<(() => void) | null>(null);
   const savedAutoAdvanceRef = useRef(false);
 
   const unsubscribeFromBeats = useCallback(() => {
@@ -49,7 +98,7 @@ export function useRoutinePlayback({
   }, []);
 
   const applyStep = useCallback(
-    (systemId, step) => {
+    (systemId: string, step: RoutineScaleBlock) => {
       const theory = theoryDomainRef.current;
       // Prefer the live, display-preference-aware namer (same one every
       // other note label in the app uses) — play() has already forced the
@@ -62,7 +111,7 @@ export function useRoutinePlayback({
       theory?.scale?.setScale?.(step.scaleLabel);
       const { setBpm, setTimeSig } = useMetronomePrefsStore.getState().setters;
       setBpm?.(step.bpm);
-      setTimeSig?.(step.timeSig);
+      setTimeSig?.(step.timeSig as MetronomePrefs["timeSig"]);
     },
     [theoryDomainRef],
   );
@@ -103,7 +152,7 @@ export function useRoutinePlayback({
   }, [applyStep, stop]);
 
   const play = useCallback(
-    (routine) => {
+    (routine: Routine | null | undefined) => {
       if (!routine?.steps?.length) {
         toast.error(i18n.t("training.noBlocks"), {
           id: "training-routine-play",
@@ -117,7 +166,7 @@ export function useRoutinePlayback({
         const instrument = instrumentDomainRef.current;
 
         const tuningArray =
-          PRESET_TUNINGS?.[startBlock.systemId]?.[startBlock.strings]?.[
+          PRESET_TUNINGS_BY_SYSTEM[startBlock.systemId]?.[startBlock.strings]?.[
             startBlock.presetName
           ];
         applyResolvedTuning({
@@ -176,11 +225,11 @@ export function useRoutinePlayback({
     const { activeRoutine } = useRoutinePlaybackStore.getState();
     if (!activeRoutine) return;
     useRoutinePlaybackStore.getState().setPaused(false);
-    startMetronomeRef.current?.();
+    void startMetronomeRef.current?.();
   }, [startMetronomeRef]);
 
   // Safety net: don't leak a beat subscription if this hook instance ever
-  // unmounts mid-playback (App.jsx keeps it mounted for the app's lifetime
+  // unmounts mid-playback (App.tsx keeps it mounted for the app's lifetime
   // in normal operation, but this guards hot-reload/remount edge cases).
   useEffect(() => unsubscribeFromBeats, [unsubscribeFromBeats]);
 

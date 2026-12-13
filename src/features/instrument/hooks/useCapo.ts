@@ -1,29 +1,35 @@
 import { useState, useMemo, useCallback } from "react";
 import { CAPO_DEFAULT } from "@shared/config/appDefaults";
-import { toStringMetaMap } from "@domain/meta/meta";
+import { toStringMetaMap, type StringMeta } from "@domain/meta/meta";
 
-/**
- * Manages capo state and derives per-string metadata that respects the capo.
- *
- * Inputs:
- *  - strings: number
- *  - stringMeta: Array<{ index: number, startFret?: number, greyBefore?: boolean }> | null
- *  - initialCapo: number (optional, defaults to CAPO_DEFAULT)
- *
- * Returns:
- *  - capoFret: number
- *  - setCapoFret(fret: number): void
- *  - toggleCapoAt(fret: number): void  // toggles off if the same fret is clicked again
- *  - effectiveStringMeta: same shape as stringMeta, enhanced to start at capo and grey before
- */
-export function useCapo({ strings, stringMeta, initialCapo = CAPO_DEFAULT }) {
+export type CapoInput = {
+  strings: number;
+  stringMeta: StringMeta[] | null;
+  initialCapo?: number;
+};
+
+export type Capo = {
+  capoFret: number;
+  setCapoFret: (fret: number) => void;
+  // Toggles off when the same fret is clicked again.
+  toggleCapoAt: (fret: number) => void;
+  // stringMeta adjusted so every string starts at the capo, greyed before it.
+  effectiveStringMeta: StringMeta[] | null;
+};
+
+// Manages capo state and derives per-string metadata that respects the capo.
+export function useCapo({
+  strings,
+  stringMeta,
+  initialCapo = CAPO_DEFAULT,
+}: CapoInput): Capo {
   const [capoFret, setCapoFret] = useState(initialCapo);
 
-  const setClampedCapoFret = useCallback((fret) => {
+  const setClampedCapoFret = useCallback((fret: number) => {
     setCapoFret(Number.isFinite(fret) ? Math.max(0, Math.floor(fret)) : 0);
   }, []);
 
-  const toggleCapoAt = useCallback((fret) => {
+  const toggleCapoAt = useCallback((fret: number) => {
     setCapoFret((prev) => (prev === fret ? CAPO_DEFAULT : fret));
   }, []);
 
@@ -43,9 +49,9 @@ export function useCapo({ strings, stringMeta, initialCapo = CAPO_DEFAULT }) {
 
     if (alreadyOk && base.length === strings) return stringMeta;
 
-    const out = [];
+    const out: StringMeta[] = [];
     for (let i = 0; i < strings; i++) {
-      const m = byIx.get(i) || {};
+      const m: Partial<StringMeta> = byIx.get(i) || {};
       const baseStart = typeof m.startFret === "number" ? m.startFret : 0;
       const nextStart = Math.max(baseStart, capoFret);
 

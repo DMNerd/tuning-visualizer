@@ -7,13 +7,13 @@ type SetterValue<State, K extends keyof State> =
   | State[K]
   | ((prev: State[K]) => State[K]);
 
-type SetterFunction<State, K extends keyof State> = (
+export type SetterFunction<State, K extends keyof State> = (
   value: SetterValue<State, K>,
 ) => void;
 
 type SetterName<Key extends string> = `set${Capitalize<Key>}`;
 
-type SetterMapFromKeys<
+export type SetterMapFromKeys<
   State,
   Keys extends ReadonlyArray<keyof State & string>,
 > = {
@@ -77,11 +77,7 @@ export function makeImmerSetters<
 >(
   setFn: SetFn<State>,
   keysOrMap: KeysOrMap,
-): KeysOrMap extends ReadonlyArray<keyof State & string>
-  ? SetterMapFromKeys<State, KeysOrMap>
-  : KeysOrMap extends Record<keyof State & string, string>
-    ? SetterMapFromRecord<State, KeysOrMap>
-    : never {
+): Record<string, SetterFunction<State, keyof State & string>> {
   if (isKeyArray(keysOrMap)) {
     const result: Record<
       string,
@@ -91,13 +87,7 @@ export function makeImmerSetters<
       const setterName = toSetterName(key);
       result[setterName] = createSetter(setFn, key);
     }
-    return result as unknown as KeysOrMap extends ReadonlyArray<
-      keyof State & string
-    >
-      ? SetterMapFromKeys<State, KeysOrMap>
-      : KeysOrMap extends Record<keyof State & string, string>
-        ? SetterMapFromRecord<State, KeysOrMap>
-        : never;
+    return result;
   }
 
   const result: Record<
@@ -111,11 +101,5 @@ export function makeImmerSetters<
     const setterName = customName || toSetterName(typedKey);
     result[setterName] = createSetter(setFn, typedKey);
   }
-  return result as unknown as KeysOrMap extends ReadonlyArray<
-    keyof State & string
-  >
-    ? SetterMapFromKeys<State, KeysOrMap>
-    : KeysOrMap extends Record<keyof State & string, string>
-      ? SetterMapFromRecord<State, KeysOrMap>
-      : never;
+  return result;
 }

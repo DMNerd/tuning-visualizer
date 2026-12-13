@@ -1,13 +1,15 @@
 import { useMemo } from "react";
 import { buildMetronomeControlModel } from "@features/practice/model/controlModel";
 import { PANEL_CONTRACTS } from "@shared/lib/panelContracts";
-import usePracticePanelState from "@features/practice/containers/usePracticePanelState";
+import usePracticePanelState, {
+  type UsePracticePanelStateParams,
+} from "@features/practice/containers/usePracticePanelState";
 import { buildPracticeMetronomeDomainReturn } from "@shared/lib/domainReturnBuilders";
 
 export function usePracticeMetronomeDomain({
   metronomeDefaults,
   randomizeConfig,
-}) {
+}: UsePracticePanelStateParams) {
   const practice = usePracticePanelState({
     metronomeDefaults,
     randomizeConfig,
@@ -18,7 +20,13 @@ export function usePracticeMetronomeDomain({
   const metronomePrefs = metronome.prefs;
   const metronomeEngine = metronome.engine;
   const metronomeSetters = metronome.setters;
-  const { safeBarsPerScale, barsRemaining, isRoutinePlaying } = metronome;
+  const {
+    safeBarsPerScale,
+    safePracticeDurationMinutes,
+    barsRemaining,
+    secondsRemaining,
+    isRoutinePlaying,
+  } = metronome;
   const { resetPracticeCounters } = reset;
 
   const practicePanel = useMemo(
@@ -28,7 +36,9 @@ export function usePracticeMetronomeDomain({
         ...metronomePrefs,
         ...metronomeEngine,
         safeBarsPerScale,
+        safePracticeDurationMinutes,
         barsRemaining,
+        secondsRemaining,
         isRoutinePlaying,
       },
       controls: {
@@ -41,7 +51,9 @@ export function usePracticeMetronomeDomain({
       metronomePrefs,
       metronomeEngine,
       safeBarsPerScale,
+      safePracticeDurationMinutes,
       barsRemaining,
+      secondsRemaining,
       isRoutinePlaying,
       metronomeSetters,
       practiceActions,

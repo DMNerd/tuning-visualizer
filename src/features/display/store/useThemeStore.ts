@@ -4,7 +4,16 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import { STORAGE_KEYS } from "@shared/lib/storage/storageKeys";
 import { createGlobalStorage } from "@shared/lib/storage/scopedStorage";
 
-export const useThemeStore = create(
+export type ThemePreference = "auto" | "light" | "dark";
+export type EffectiveTheme = "light" | "dark";
+
+export interface ThemeState {
+  theme: ThemePreference;
+  setTheme: (theme: ThemePreference) => void;
+  resetTheme: () => void;
+}
+
+export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({
       theme: "auto",
@@ -22,5 +31,5 @@ export const useThemeStore = create(
   ),
 );
 
-export const selectTheme = (state) => state.theme;
-export const selectSetTheme = (state) => state.setTheme;
+export const selectTheme = (state: ThemeState) => state.theme;
+export const selectSetTheme = (state: ThemeState) => state.setTheme;

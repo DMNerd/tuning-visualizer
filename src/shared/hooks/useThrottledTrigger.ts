@@ -3,9 +3,24 @@ import { useLatest } from "@shared/hooks/stateHooks";
 
 // Leading + trailing throttle: the first trigger runs immediately, later
 // triggers inside the window collapse into one run when it ends.
-export function useThrottledTrigger({ callback, throttleMs = 150 }) {
+export interface ThrottledTriggerOptions {
+  callback?: (() => void) | null;
+  throttleMs?: number;
+}
+
+export interface ThrottledTrigger {
+  trigger: () => void;
+  runNow: () => void;
+}
+
+export function useThrottledTrigger({
+  callback,
+  throttleMs = 150,
+}: ThrottledTriggerOptions): ThrottledTrigger {
   const callbackRef = useLatest(callback);
-  const timeoutRef = useRef(undefined);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   const pendingRef = useRef(false);
   const isThrottled = Number.isFinite(throttleMs) && throttleMs > 0;
 

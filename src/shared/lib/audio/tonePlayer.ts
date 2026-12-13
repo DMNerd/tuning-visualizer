@@ -1,11 +1,17 @@
 // A small synth for playing notes in any tuning: plain Web Audio oscillators,
 // so any frequency (any EDO) sounds exactly.
 
-let context = null;
+type AudioContextConstructor = new () => AudioContext;
+
+let context: AudioContext | null = null;
 
 function audioContext() {
   if (!context) {
-    const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
+    const scope = globalThis as typeof globalThis & {
+      webkitAudioContext?: AudioContextConstructor;
+    };
+    const Ctx: AudioContextConstructor | undefined =
+      scope.AudioContext || scope.webkitAudioContext;
     if (!Ctx) return null;
     context = new Ctx();
   }
@@ -13,12 +19,18 @@ function audioContext() {
   return context;
 }
 
+export interface PlayTonesOptions {
+  together?: boolean;
+  step?: number;
+  length?: number;
+}
+
 /**
  * Plays frequencies one after another (a scale) or together (a chord).
  */
 export function playTones(
-  frequencies,
-  { together = false, step = 0.3, length = 0.6 } = {},
+  frequencies: readonly number[],
+  { together = false, step = 0.3, length = 0.6 }: PlayTonesOptions = {},
 ) {
   const ctx = audioContext();
   const freqs = frequencies.filter((f) => Number.isFinite(f) && f > 0);

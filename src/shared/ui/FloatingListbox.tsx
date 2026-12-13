@@ -5,9 +5,29 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
 } from "react";
+import type { ListMeasurement } from "@shared/hooks/useVirtualListSizing";
 
 const SCROLL_LISTENER_OPTIONS = { passive: true, capture: true };
+
+export interface FloatingListboxProps {
+  anchorRef?: RefObject<Element | null>;
+  isOpen: boolean;
+  children?: ReactNode;
+  className?: string;
+  offset?: number;
+  style?: CSSProperties;
+  onMeasure?: (measurement: ListMeasurement) => void;
+}
+
+interface FloatingPosition {
+  top: number;
+  left: number;
+  width: number;
+}
 
 export default function FloatingListbox({
   anchorRef,
@@ -17,11 +37,11 @@ export default function FloatingListbox({
   offset = 4,
   style: styleProp,
   onMeasure,
-}) {
+}: FloatingListboxProps) {
   // gv renders only in the browser, where the portal target exists
   const mounted = typeof document !== "undefined";
-  const [position, setPosition] = useState(null);
-  const wrapperRef = useRef(null);
+  const [position, setPosition] = useState<FloatingPosition | null>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
 
   const updatePosition = useCallback(() => {
     if (typeof window === "undefined") {
@@ -79,8 +99,12 @@ export default function FloatingListbox({
     }
   }, [isOpen, onMeasure]);
 
+  // The wrapper only exists once a position is known, so measure after that.
+  const hasPosition = position !== null;
   useLayoutEffect(() => {
-    if (!isOpen || typeof onMeasure !== "function") return undefined;
+    if (!isOpen || !hasPosition || typeof onMeasure !== "function") {
+      return undefined;
+    }
     const node = wrapperRef.current;
     if (!node) return undefined;
 
@@ -104,7 +128,7 @@ export default function FloatingListbox({
     return () => {
       observer.disconnect();
     };
-  }, [isOpen, onMeasure]);
+  }, [isOpen, hasPosition, onMeasure]);
 
   if (typeof document === "undefined") {
     return null;

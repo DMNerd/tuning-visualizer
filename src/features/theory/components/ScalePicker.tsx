@@ -2,6 +2,17 @@ import BaseCombobox from "@shared/ui/BaseCombobox";
 import clsx from "clsx";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { scaleOptionKey } from "@features/theory/model/scaleOptionKey";
+import type { ScaleDef } from "@domain/theory/scales";
+
+export type ScalePickerProps = {
+  id?: string;
+  className?: string;
+  scaleOptions?: ScaleDef[];
+  scale: string;
+  setScale: (scale: string) => void;
+  "aria-labelledby"?: string;
+};
 
 export default function ScalePicker({
   id,
@@ -10,24 +21,24 @@ export default function ScalePicker({
   scale,
   setScale,
   "aria-labelledby": ariaLabelledby,
-}) {
+}: ScalePickerProps) {
   const { t } = useTranslation();
-  const getOptionKey = useCallback(
-    (opt) => `${opt.systemId ?? "sys"}-${opt.label}`,
+  const getOptionKey = scaleOptionKey;
+  const options = scaleOptions;
+  const getOptionLabel = useCallback((opt: ScaleDef) => opt.label, []);
+  const getFilterTerms = useCallback(
+    (opt: ScaleDef) => [opt.label, opt.systemId],
     [],
   );
-  const options = scaleOptions;
-  const getOptionLabel = useCallback((opt) => opt.label, []);
-  const getFilterTerms = useCallback((opt) => [opt.label, opt.systemId], []);
   const handleSelect = useCallback(
-    (option) => {
+    (option: ScaleDef | null | undefined) => {
       if (!option) return;
       setScale(option.label);
     },
     [setScale],
   );
   const renderOption = useCallback(
-    (opt) => (
+    (opt: ScaleDef) => (
       <>
         <span className="tv-scale-picker__option-label">{opt.label}</span>
         {opt.systemId ? (

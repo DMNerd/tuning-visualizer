@@ -14,7 +14,12 @@ export function useDrawFrets({
   divisions,
   fretsTouched,
   setFretsRaw,
-}) {
+}: {
+  baseFrets: number;
+  divisions: number;
+  fretsTouched: boolean;
+  setFretsRaw: (frets: number) => void;
+}): number {
   const drawFrets = useMemo(() => {
     const factor = (divisions || 12) / 12;
     return Math.max(1, Math.round(baseFrets * factor));

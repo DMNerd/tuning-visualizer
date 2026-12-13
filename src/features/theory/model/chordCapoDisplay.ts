@@ -1,5 +1,27 @@
 import { normalizeCapoFret } from "@domain/theory/capoChords";
+import type { TFunction } from "i18next";
 import i18n from "@shared/i18n";
+
+export interface CapoChordDisplayInput {
+  chordCapoRelative?: boolean;
+  capoFret?: number;
+  isChordTransposed?: boolean;
+  originalChordRoot?: string | null;
+  transposedChordRoot?: string | null;
+  root?: string;
+  chordTypeLabel: string;
+  t?: TFunction;
+}
+
+export interface CapoChordDisplay {
+  shapeChordLabel: string;
+  soundingChordLabel: string;
+  safeCapoFret: number;
+  hasActiveTransposition: boolean;
+  helpText: string;
+  summaryText: string;
+  ariaLabel: string;
+}
 
 export function buildCapoChordDisplay({
   chordCapoRelative = false,
@@ -10,7 +32,7 @@ export function buildCapoChordDisplay({
   root,
   chordTypeLabel,
   t = i18n.t,
-}) {
+}: CapoChordDisplayInput): CapoChordDisplay {
   const shapeRoot = originalChordRoot ?? root;
   const soundingRoot = transposedChordRoot ?? shapeRoot;
   const shapeChordLabel = `${shapeRoot} ${chordTypeLabel}`;

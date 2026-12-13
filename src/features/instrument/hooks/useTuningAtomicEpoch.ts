@@ -13,7 +13,7 @@ import { usePrevious } from "@shared/hooks/stateHooks";
  * tells the two call sites apart without relying on tuning reference
  * equality, which ordinary tuning writes also change.
  */
-export function useTuningWasSetAtomically(tuningAtomicEpoch) {
+export function useTuningWasSetAtomically(tuningAtomicEpoch: number): boolean {
   const prevTuningAtomicEpoch = usePrevious(tuningAtomicEpoch);
   return tuningAtomicEpoch !== prevTuningAtomicEpoch;
 }

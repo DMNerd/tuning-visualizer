@@ -29,5 +29,5 @@ void test("base64url output is URL-safe (no +, /, or = padding)", () => {
 void test("decodeBase64Url returns null for malformed input, never throws", () => {
   assert.equal(decodeBase64Url("not-valid-base64!!!"), null);
   assert.equal(decodeBase64Url(""), null);
-  assert.equal(decodeBase64Url(null as unknown as string), null);
+  assert.equal(decodeBase64Url(null), null);
 });

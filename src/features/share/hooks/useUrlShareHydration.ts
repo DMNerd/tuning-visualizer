@@ -4,9 +4,11 @@ import i18n from "@shared/i18n";
 
 import { applyResolvedTuning } from "@shared/lib/applyResolvedTuning";
 import { trimmedString } from "@shared/lib/strings";
+import type { NeckFilterModeId } from "@domain/presets/neckFilterModes";
 import {
   parseSharePayload,
   resolveInstrumentHydrationValues,
+  type ParsedPayload,
 } from "@features/share/model/shareCodec";
 import {
   areShareDomainsHydrated,
@@ -17,18 +19,49 @@ import {
   shouldApplyUrlHydration,
 } from "@features/share/model/urlShareHydration";
 
-function safeInvoke(fn, value) {
+// Setters take the coarse-validated share values; method syntax keeps the
+// app's narrower setter signatures assignable.
+export interface UrlShareTheoryDomain {
+  hydration?: { isHydrated?: boolean } | null;
+  system?: { setSystemId?(this: void, systemId: string): void } | null;
+}
+
+export interface UrlShareInstrumentDomain {
+  instrumentState?: { isHydrated?: boolean } | null;
+  instrumentActions?: {
+    setStrings?(this: void, strings: number): void;
+    setTuning?: (tuning: string[]) => void;
+    setTuningAtomic?: (tuning: string[]) => void;
+    setFrets?(this: void, frets: number): void;
+    setStringMeta?(this: void, stringMeta: unknown): void;
+    setBoardMeta?(this: void, boardMeta: unknown): void;
+    setNeckFilterMode?(this: void, mode: NeckFilterModeId): void;
+  } | null;
+  presets?: { setPreset?(this: void, presetName: string): void } | null;
+  customTunings?: {
+    customTunings?: readonly unknown[] | null;
+    saveCustomTuning?(this: void, pack: unknown): unknown;
+  } | null;
+}
+
+export interface UseUrlShareHydrationArgs {
+  theoryDomain: UrlShareTheoryDomain | null | undefined;
+  instrumentDomain: UrlShareInstrumentDomain | null | undefined;
+}
+
+function safeInvoke<T>(fn: ((value: T) => void) | null | undefined, value: T) {
   if (typeof fn !== "function") return;
   fn(value);
 }
 
-/**
- * Hydrate app state from URL share payload one time on initial mount.
- */
-export function useUrlShareHydration({ theoryDomain, instrumentDomain }) {
+// Hydrates app state from the URL share payload once, on initial mount.
+export function useUrlShareHydration({
+  theoryDomain,
+  instrumentDomain,
+}: UseUrlShareHydrationArgs): void {
   const parsedOnceRef = useRef(false);
   const appliedOnceRef = useRef(false);
-  const parsedPayloadRef = useRef(null);
+  const parsedPayloadRef = useRef<ParsedPayload | null>(null);
 
   const hydrationReady = areShareDomainsHydrated({
     theoryHydrated: theoryDomain?.hydration?.isHydrated,
@@ -87,7 +120,8 @@ export function useUrlShareHydration({ theoryDomain, instrumentDomain }) {
         setTuningAtomic: instrumentActions.setTuningAtomic,
         systemId: values.systemId,
         strings: values.strings,
-        tuning: values.tuning,
+        // Share tuning is coarse-validated by shareCodec; the store owns stricter checks.
+        tuning: values.tuning as string[],
       });
       safeInvoke(instrumentActions.setFrets, values.frets);
       safeInvoke(instrumentActions.setStringMeta, values.stringMeta);

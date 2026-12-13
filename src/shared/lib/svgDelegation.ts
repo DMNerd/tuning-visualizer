@@ -10,28 +10,39 @@
  * This keeps SVG trees lightweight and avoids per-node closure handlers.
  */
 
-function toElement(target) {
+function toElement(target: EventTarget | null | undefined): Element | null {
   if (!target) return null;
   if (target instanceof Element) return target;
-  if (target.parentElement instanceof Element) return target.parentElement;
+  const parent = (target as { parentElement?: unknown }).parentElement;
+  if (parent instanceof Element) return parent;
   return null;
 }
 
-export function resolveClosestDatasetElement(target, selector) {
+export function resolveClosestDatasetElement<E extends Element = SVGElement>(
+  target: EventTarget | null | undefined,
+  selector: string,
+): E | null {
   const element = toElement(target);
   if (!element) return null;
-  return element.closest(selector);
+  return element.closest<E>(selector);
 }
 
-export function parseDatasetNumber(element, key) {
+export function parseDatasetNumber(
+  element: Element | null | undefined,
+  key: string,
+): number | null {
   if (!element) return null;
-  const value = element.dataset?.[key];
+  const { dataset } = element as Element & { dataset?: DOMStringMap };
+  const value = dataset?.[key];
   if (typeof value !== "string" || value.trim() === "") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-export function maybePreventContextMenu(event, shouldPrevent = false) {
+export function maybePreventContextMenu(
+  event: { preventDefault: () => void },
+  shouldPrevent = false,
+) {
   if (shouldPrevent) {
     event.preventDefault();
   }

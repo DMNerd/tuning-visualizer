@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
 import { useShallow } from "zustand/react/shallow";
 import i18n from "@shared/i18n";
 import {
@@ -6,6 +6,8 @@ import {
   selectMetronomeEngineActions,
   selectMetronomeEnginePlaybackState,
   selectMetronomeEngineCursorState,
+  type MetronomeCursor,
+  type MetronomePlaybackStatus,
 } from "@features/practice/store/useMetronomeEngineStore";
 import {
   clampBpm,
@@ -13,10 +15,56 @@ import {
   resolveStepPosition,
   scheduleClick,
   SUBDIVISION_STEPS,
+  type MetronomeSubdivision,
 } from "@features/practice/model/metronomeTiming";
 
 const LOOKAHEAD_MS = 25;
 const SCHEDULE_AHEAD_SEC = 0.1;
+
+declare global {
+  interface Window {
+    webkitAudioContext?: typeof AudioContext;
+  }
+}
+
+export interface MetronomeBeatEvent {
+  beat: number;
+  bar: number;
+  when: number;
+}
+
+export type MetronomeBeatListener = (payload: MetronomeBeatEvent) => void;
+
+export interface ScheduleBeatUiUpdateParams {
+  ctx: Pick<BaseAudioContext, "currentTime">;
+  when: number;
+  beatNumber: number;
+  barNumber: number;
+  setCursor: (cursor: MetronomeCursor) => void;
+  onBeatRef: RefObject<MetronomeBeatListener | null>;
+  uiTimerIdsRef: RefObject<number[]>;
+  setTimeoutFn?: (callback: () => void, delayMs: number) => number;
+}
+
+export interface UseMetronomePlaybackParams {
+  bpm: number;
+  timeSig: string;
+  subdivision: MetronomeSubdivision;
+  countInEnabled?: boolean;
+  onBeat?: MetronomeBeatListener;
+}
+
+export interface MetronomePlayback {
+  start: () => Promise<void>;
+  stop: () => void;
+  isPlaying: boolean;
+  audioReady: boolean;
+  audioError: string;
+  subscribeBeat: (
+    listener: MetronomeBeatListener | null | undefined,
+  ) => () => void;
+}
+
 export function scheduleBeatUiUpdateWithAudioClock({
   ctx,
   when,
@@ -26,7 +74,7 @@ export function scheduleBeatUiUpdateWithAudioClock({
   onBeatRef,
   uiTimerIdsRef,
   setTimeoutFn = window.setTimeout,
-}) {
+}: ScheduleBeatUiUpdateParams): { id: number; delayMs: number } {
   const delayMs = Math.max(0, (when - ctx.currentTime) * 1000);
   const id = setTimeoutFn(() => {
     setCursor({ currentBeat: beatNumber, currentBar: barNumber });
@@ -36,13 +84,13 @@ export function scheduleBeatUiUpdateWithAudioClock({
   return { id, delayMs };
 }
 
-export function useMetronomePlaybackStatus() {
+export function useMetronomePlaybackStatus(): MetronomePlaybackStatus {
   return useMetronomeEngineStore(
     useShallow(selectMetronomeEnginePlaybackState),
   );
 }
 
-export function useMetronomeTickCursor() {
+export function useMetronomeTickCursor(): MetronomeCursor {
   return useMetronomeEngineStore(useShallow(selectMetronomeEngineCursorState));
 }
 
@@ -52,7 +100,7 @@ export function useMetronomePlayback({
   subdivision,
   countInEnabled = false,
   onBeat,
-}) {
+}: UseMetronomePlaybackParams): MetronomePlayback {
   const { isPlaying, audioReady, audioError } = useMetronomePlaybackStatus();
   const {
     setIsPlaying,
@@ -63,8 +111,8 @@ export function useMetronomePlayback({
     resetPlaybackState,
   } = useMetronomeEngineStore(useShallow(selectMetronomeEngineActions));
 
-  const audioCtxRef = useRef(null);
-  const timerRef = useRef(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const timerRef = useRef<number | null>(null);
   const nextNoteTimeRef = useRef(0);
   const beatCursorRef = useRef(0);
   const barCursorRef = useRef(1);
@@ -74,30 +122,33 @@ export function useMetronomePlayback({
   // scheduleBeatUiUpdate/onBeat and can't throw off bar counting for
   // auto-advance-scale or training-routine step tracking.
   const countInRemainingRef = useRef(0);
-  const uiTimerIdsRef = useRef([]);
-  const beatListenersRef = useRef(new Set());
+  const uiTimerIdsRef = useRef<number[]>([]);
+  const beatListenersRef = useRef(new Set<MetronomeBeatListener>());
 
   // Fans out every scheduled beat to every subscriber. Kept as a single,
   // never-reassigned function so scheduleBeatUiUpdateWithAudioClock's
   // onBeatRef contract (one callback) doesn't need to change — subscribers
   // are managed separately via the Set below.
-  const notifyBeatListeners = useCallback((payload) => {
+  const notifyBeatListeners = useCallback((payload: MetronomeBeatEvent) => {
     for (const listener of beatListenersRef.current) {
       listener(payload);
     }
   }, []);
-  const onBeatRef = useRef(notifyBeatListeners);
+  const onBeatRef = useRef<MetronomeBeatListener | null>(notifyBeatListeners);
 
   // Lets any number of consumers (not just the `onBeat` prop) react to real
   // audio-scheduled beats — e.g. a feature that needs to know "N beats have
   // elapsed" without also owning its own independently-drifting clock.
-  const subscribeBeat = useCallback((listener) => {
-    if (typeof listener !== "function") return () => {};
-    beatListenersRef.current.add(listener);
-    return () => {
-      beatListenersRef.current.delete(listener);
-    };
-  }, []);
+  const subscribeBeat = useCallback(
+    (listener: MetronomeBeatListener | null | undefined) => {
+      if (typeof listener !== "function") return () => {};
+      beatListenersRef.current.add(listener);
+      return () => {
+        beatListenersRef.current.delete(listener);
+      };
+    },
+    [],
+  );
 
   // `onBeat` is sugar for "subscribe one listener for the lifetime of this
   // prop's identity" — the original, still-supported way to hook a single
@@ -168,7 +219,12 @@ export function useMetronomePlayback({
   }, [resetCursorState]);
 
   const scheduleBeatUiUpdate = useCallback(
-    (ctx, when, beatNumber, barNumber) => {
+    (
+      ctx: AudioContext,
+      when: number,
+      beatNumber: number,
+      barNumber: number,
+    ) => {
       scheduleBeatUiUpdateWithAudioClock({
         ctx,
         when,
@@ -184,18 +240,21 @@ export function useMetronomePlayback({
 
   // One count-in click: plain, unaccented, spaced a full beat apart, and
   // never reaches scheduleBeatUiUpdate/onBeat — see countInRemainingRef.
-  const scheduleCountInStep = useCallback((ctx, secPerBeat) => {
-    scheduleClick(ctx, nextNoteTimeRef.current, {
-      accent: false,
-      subdivision: false,
-    });
-    countInRemainingRef.current -= 1;
-    nextNoteTimeRef.current += secPerBeat;
-  }, []);
+  const scheduleCountInStep = useCallback(
+    (ctx: AudioContext, secPerBeat: number) => {
+      scheduleClick(ctx, nextNoteTimeRef.current, {
+        accent: false,
+        subdivision: false,
+      });
+      countInRemainingRef.current -= 1;
+      nextNoteTimeRef.current += secPerBeat;
+    },
+    [],
+  );
 
   // One real (beat-and-bar-tracked) click, main or subdivision.
   const scheduleBeatStep = useCallback(
-    (ctx, secPerSubStep) => {
+    (ctx: AudioContext, secPerSubStep: number) => {
       const { stepInBeat, beatNumber, barNumber } = resolveStepPosition(
         beatCursorRef.current,
         stepsPerBeat,

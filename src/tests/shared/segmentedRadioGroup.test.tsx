@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import SegmentedRadioGroup from "@shared/ui/SegmentedRadioGroup";
 import "@shared/i18n";
 
-test("segmented group emits disabled styling hooks for disabled options", () => {
+void test("segmented group marks disabled options", () => {
   const markup = renderToStaticMarkup(
     <SegmentedRadioGroup
       label="Neck filter"
@@ -19,8 +19,7 @@ test("segmented group emits disabled styling hooks for disabled options", () => 
     />,
   );
 
-  assert.match(markup, /tv-binary-toggle__option/);
-  assert.match(markup, /tv-binary-toggle__option--disabled/);
+  assert.match(markup, /role="radiogroup"/);
   assert.match(markup, /aria-disabled="true"/);
   assert.match(markup, /disabled=""[^>]*value="disabled"/);
 });

@@ -2,15 +2,9 @@
 @custom-media --bp-lg (width <= 900px);
 @custom-media --bp-md (width <= 760px);
 @custom-media --bp-sm (width <= 600px);
-@custom-media --bp-xs (width <= 560px);
 @custom-media --bp-xxs (width <= 520px);
 @custom-media --bp-min (width <= 480px);
 @custom-media --bp-min-up (width >= 480px);
-
-@custom-media --bp-modal-h-md (max-height: 600px);
-@custom-media --bp-modal-h-sm (max-height: 480px);
-@custom-media --bp-modal-h-xs (max-height: 420px);
-@custom-media --bp-modal-h-xxs (max-height: 360px);
 
 @layer layout {
   @media (prefers-reduced-motion: reduce) {
@@ -31,70 +25,12 @@
     body {
       font-size: 0.9375rem;
     }
-
-    .tv-controls--scale {
-      grid-template-columns: 1fr;
-    }
-
-    .tv-controls__grid--two {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (--bp-md) {
-    .tv-panel--scale-controls {
-      grid-template-rows: auto auto;
-    }
-
-    .tv-panel--scale-controls:not(.is-collapsed) .tv-panel__body,
-    .tv-panel--scale-controls:not(.is-collapsed) .tv-panel__body-inner {
-      overflow: visible;
-    }
-
-    .tv-shell__controls {
-      grid-template-columns: 1fr;
-    }
   }
 
   @media (--bp-sm) {
-    .tv-stage__surface {
-      padding-block-start: clamp(48px, 12vw, 64px);
-    }
-
-    :where(
-      select,
-      input[type="number"],
-      input[type="range"],
-      input[type="text"]
-    ) {
+    :where(select, input[type="number"], input[type="text"]) {
       min-height: 2.5rem;
       font-size: 1rem;
-    }
-
-    .tv-button {
-      min-height: 2.5rem;
-      font-size: 1rem;
-    }
-
-    .tv-panel,
-    .tv-panel--size-sm,
-    .tv-panel--size-md,
-    .tv-panel--size-lg {
-      min-height: auto;
-    }
-
-    .tv-panel__body {
-      grid-template-rows: auto;
-    }
-
-    .tv-modal {
-      padding-block: clamp(12px, 6vw, 28px);
-      padding-inline: clamp(8px, 5vw, 20px);
-    }
-
-    .tv-modal__card {
-      width: min(100%, 540px);
-      max-width: min(540px, 100%);
     }
 
     .tv-preset-picker__option,
@@ -105,29 +41,6 @@
     .tv-preset-picker__list,
     .tv-chord-type-picker__list {
       max-height: min(220px, 55vh);
-    }
-
-    .tv-field {
-      font-size: 1rem;
-    }
-
-    .tv-tone-list {
-      gap: 10px;
-    }
-
-    .tv-tone-chip {
-      min-width: 2.25rem;
-      font-size: 0.875rem;
-    }
-
-    .tv-field small,
-    .tv-field__hint {
-      font-size: 0.875rem;
-    }
-
-    .tv-combobox__input {
-      font-size: 1rem;
-      line-height: 1.4;
     }
 
     .tv-combobox__list {
@@ -145,26 +58,6 @@
       font-size: 1rem;
     }
 
-    .tv-controls__input-row {
-      flex-wrap: wrap;
-      align-items: stretch;
-      gap: 6px;
-    }
-
-    /* Pickers take their own line; plain button rows (Start / Tap tempo,
-       − BPM +) keep their natural widths. */
-    .tv-controls__input-row > :first-child:not(.tv-button) {
-      flex: 1 1 100%;
-    }
-
-    .tv-modal__footer .tv-button {
-      flex: 1 1 auto;
-    }
-
-    .tv-controls__input-row > :not(:first-child) {
-      flex: 0 0 auto;
-    }
-
     .tv-scale-picker__option {
       gap: 6px;
       padding: 12px;
@@ -180,55 +73,6 @@
     .tv-combobox__badge,
     .tv-preset-picker__meta-badge {
       font-size: 0.75rem;
-    }
-  }
-
-  @media (--bp-xs) {
-    .tv-button--icon .tv-button__label {
-      display: none;
-    }
-  }
-
-  @media (--bp-xxs) {
-    .tv-controls__preset-actions {
-      grid-template-columns: 1fr;
-    }
-
-    .tv-header {
-      flex-direction: column;
-      align-items: stretch;
-      gap: var(--space-xs);
-    }
-
-    .tv-header__title {
-      flex: 1 1 100%;
-      text-align: center;
-    }
-
-    .tv-header__actions {
-      width: 100%;
-      flex-direction: column;
-      align-items: stretch;
-      gap: var(--space-xs);
-    }
-
-    .tv-header__toggles {
-      width: 100%;
-      justify-content: center;
-      gap: var(--space-xs);
-    }
-
-    .tv-header__link {
-      align-self: center;
-    }
-
-    .tv-theme {
-      width: 100%;
-    }
-
-    .tv-theme__option {
-      flex: 1 1 0;
-      justify-content: center;
     }
   }
 
@@ -250,99 +94,15 @@
     }
   }
 
-  @media (--bp-min-up) {
-    .tv-theme__label {
-      display: inline;
-    }
-  }
-
-  @media (--bp-modal-h-md) {
-    .tv-modal {
-      padding-block: clamp(8px, 5vh, 16px);
-    }
-
-    .tv-modal__card {
-      max-height: min(100dvh - clamp(16px, 6vh, 40px), 820px);
-    }
-
-    .tv-modal__header,
-    .tv-modal__footer {
-      padding: 12px clamp(12px, 4vw, 18px);
-    }
-
-    .tv-modal__body {
-      padding: 10px clamp(12px, 4vw, 18px);
-    }
-
-    .tv-modal__editor .tv-json-editor {
-      min-height: 240px;
-    }
-  }
-
-  @media (--bp-modal-h-sm) {
-    .tv-modal {
-      padding-block: clamp(6px, 5vh, 14px);
-    }
-
-    .tv-modal__header,
-    .tv-modal__footer {
-      padding: 10px clamp(12px, 5vw, 18px);
-    }
-
-    .tv-modal__body {
-      padding: 10px clamp(12px, 5vw, 18px);
-    }
-
-    .tv-modal__editor .tv-json-editor {
-      min-height: 200px;
-    }
-  }
-
-  @media (--bp-modal-h-xs) {
-    .tv-modal__editor .tv-json-editor {
-      min-height: 180px;
-    }
-
-    .tv-modal {
-      padding-block: clamp(6px, 6vh, 12px);
-    }
-  }
-
-  @media (--bp-modal-h-xxs) {
-    .tv-modal {
-      padding-block: clamp(4px, 6vh, 10px);
-    }
-
-    .tv-modal__card {
-      max-height: calc(100dvh - clamp(8px, 6vh, 20px));
-    }
-
-    .tv-modal__header,
-    .tv-modal__footer {
-      padding: 8px clamp(10px, 6vw, 16px);
-    }
-
-    .tv-modal__body {
-      padding: 8px clamp(10px, 6vw, 16px);
-      gap: 8px;
-    }
-
-    .tv-modal__editor .tv-json-editor {
-      min-height: 150px;
-    }
-  }
-
   @media print {
     * {
       print-color-adjust: exact;
     }
 
-    .tv-shell {
-      min-height: auto;
-    }
-
     .tv-shell .tv-shell__header,
-    .tv-shell .tv-shell__controls {
+    .tv-shell .tv-shell__rail,
+    .tv-shell .tv-shell__inspector,
+    .tv-shell .tv-shell__transport {
       display: none !important;
     }
 
@@ -350,12 +110,6 @@
       padding: 0;
       max-width: none;
       margin: 0;
-    }
-  }
-
-  @media (--bp-lg), (hover: none) and (pointer: coarse) {
-    .tv-button--fullscreen {
-      display: none !important;
     }
   }
 }

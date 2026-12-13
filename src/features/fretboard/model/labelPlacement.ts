@@ -1,3 +1,17 @@
+import type { FittedLabel } from "@shared/lib/textFit";
+import type {
+  BaseNote,
+  RenderedNote,
+} from "@features/fretboard/model/boardLayout";
+import type {
+  Bounds1D,
+  Bounds2D,
+  BucketStore,
+} from "@features/fretboard/model/collisionGrid";
+import type {
+  FitLabelFn,
+  MeasureWidthFn,
+} from "@features/fretboard/model/labelFit";
 import {
   collides1D,
   collides2D,
@@ -18,7 +32,34 @@ const SPATIAL_BUCKET_SIZE = 36;
 const NOTE_FONT_WEIGHT = 700;
 const MARKER_FONT_WEIGHT = 500;
 
-function fitNoteText(fitLabel, text, note, maxWidth, sizeRange) {
+interface LabelMeasure {
+  fitLabel: FitLabelFn;
+  measureWidth: MeasureWidthFn;
+}
+
+interface NoteLabelFit {
+  renderedLabel: string | null;
+  renderedLabelLines: [string, string] | null;
+  noteFontSize: number;
+  width: number;
+  halfH: number;
+}
+
+export interface FretMarker {
+  fret: number;
+  xForFretNum: number;
+  maxWidth: number;
+  labelNum: string | null;
+  markerFontSize: number;
+}
+
+function fitNoteText(
+  fitLabel: FitLabelFn,
+  text: string,
+  note: BaseNote,
+  maxWidth: number,
+  sizeRange: { min: number; max: number },
+): FittedLabel | null {
   return fitLabel(
     buildLabelVariants(text, {
       kind: "note",
@@ -34,7 +75,10 @@ function fitNoteText(fitLabel, text, note, maxWidth, sizeRange) {
 }
 
 // Enharmonic "C#/Db" labels are stacked on two lines inside the dot.
-function fitSplitNoteLabel(note, { fitLabel, measureWidth }) {
+function fitSplitNoteLabel(
+  note: BaseNote,
+  { fitLabel, measureWidth }: LabelMeasure,
+): NoteLabelFit | null {
   const [upperRaw = "", lowerRaw = ""] = note.label.split("/");
   const sizeRange = { min: SPLIT_NOTE_FONT_MIN, max: SPLIT_NOTE_FONT_MAX };
   const upperFit = fitNoteText(
@@ -67,7 +111,10 @@ function fitSplitNoteLabel(note, { fitLabel, measureWidth }) {
   };
 }
 
-function fitSingleNoteLabel(note, { fitLabel, measureWidth }) {
+function fitSingleNoteLabel(
+  note: BaseNote,
+  { fitLabel, measureWidth }: LabelMeasure,
+): NoteLabelFit | null {
   const fit = fitNoteText(fitLabel, note.label ?? "", note, note.r * 1.65, {
     min: NOTE_FONT_MIN,
     max: NOTE_FONT_MAX,
@@ -91,17 +138,21 @@ function fitSingleNoteLabel(note, { fitLabel, measureWidth }) {
  * collisions; root labels are always kept.
  */
 export function placeNoteLabels(
-  notes,
-  { splitEnharmonic, fitLabel, measureWidth },
-) {
+  notes: readonly BaseNote[],
+  {
+    splitEnharmonic,
+    fitLabel,
+    measureWidth,
+  }: LabelMeasure & { splitEnharmonic: boolean },
+): RenderedNote[] {
   const sorted = [...notes].sort((a, b) => {
     if (a.isRoot !== b.isRoot) return a.isRoot ? -1 : 1;
     if (a.inChord !== b.inChord) return a.inChord ? -1 : 1;
     return b.r - a.r;
   });
-  const acceptedBoundsBuckets = new Map();
-  const computed = new Map();
-  const measure = { fitLabel, measureWidth };
+  const acceptedBoundsBuckets: BucketStore<Bounds2D> = new Map();
+  const computed = new Map<string, RenderedNote>();
+  const measure: LabelMeasure = { fitLabel, measureWidth };
 
   for (const note of sorted) {
     const shouldSplitEnharmonicLabel =
@@ -144,7 +195,12 @@ export function placeNoteLabels(
   return notes.map((note) => computed.get(note.key) ?? note);
 }
 
-export function fitFretMarkerLabel(fitLabel, label, maxWidth, maxFontSize) {
+export function fitFretMarkerLabel(
+  fitLabel: FitLabelFn,
+  label: string,
+  maxWidth: number,
+  maxFontSize: number,
+): FittedLabel | null {
   return fitLabel(
     buildLabelVariants(label, { kind: "fret", allowSingleCharFallback: false }),
     maxWidth,
@@ -162,11 +218,15 @@ export function fitFretMarkerLabel(fitLabel, label, maxWidth, maxFontSize) {
  * shrunk or dropped.
  */
 export function placeFretMarkerLabels(
-  markers,
-  { capoFret, fitLabel, measureWidth },
-) {
-  const acceptedBoundsBuckets = new Map();
-  const boundsFor = (marker, label, fontSize) => {
+  markers: readonly FretMarker[],
+  { capoFret, fitLabel, measureWidth }: LabelMeasure & { capoFret: number },
+): FretMarker[] {
+  const acceptedBoundsBuckets: BucketStore<Bounds1D> = new Map();
+  const boundsFor = (
+    marker: FretMarker,
+    label: string,
+    fontSize: number,
+  ): Bounds1D => {
     const width = measureWidth(label, {
       fontSize,
       fontWeight: MARKER_FONT_WEIGHT,
@@ -176,7 +236,7 @@ export function placeFretMarkerLabels(
       right: marker.xForFretNum + width / 2 + 1,
     };
   };
-  const collides = (bounds) =>
+  const collides = (bounds: Bounds1D) =>
     collides1D(bounds, acceptedBoundsBuckets, SPATIAL_BUCKET_SIZE);
 
   return markers.map((marker) => {

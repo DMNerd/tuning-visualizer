@@ -1,153 +1,180 @@
-import { useCallback, useMemo, useState } from "react";
-import { JsonEditor } from "json-edit-react";
+import { useCallback, useId, useMemo, useState } from "react";
+import clsx from "clsx";
 import { useTranslation } from "react-i18next";
-import { useDebounce, useLatest, useToggle } from "@shared/hooks/stateHooks";
-import { useKey, useWindowHeight } from "@shared/hooks/domHooks";
-import { parseTuningPack } from "@features/export/model/schema";
-import { confirm } from "@shared/ui/confirm";
 import { toast } from "react-hot-toast";
+import { FiAlertTriangle, FiRotateCcw } from "react-icons/fi";
+import { useLatest } from "@shared/hooks/stateHooks";
+import { useKey } from "@shared/hooks/domHooks";
 import { memoWithShallowPick } from "@shared/lib/memo";
-import { FiAlertTriangle } from "react-icons/fi";
-import ModalFrame from "@shared/ui/ModalFrame";
-import { STR_MAX } from "@shared/config/appDefaults";
-import NoteSelectNode from "@features/export/components/NoteSelectNode";
-import PackEditorHelper from "@features/export/components/PackEditorHelper";
+import ModalFrame, { ModalCloseButton } from "@shared/ui/ModalFrame";
+import SegmentedTabs from "@shared/ui/SegmentedTabs";
+import { tabId, tabPanelId } from "@shared/ui/tabIds";
 import {
-  buildPackEditorIcons,
-  buildPackEditorTheme,
-} from "@features/export/components/packEditorTheme";
+  buttonClass,
+  FOCUS_RING,
+  sectionLabelClass,
+} from "@shared/ui/buttonStyles";
+import { asideClass, overlineClass } from "@shared/ui/fieldStyles";
 import {
-  buildNoteOptionsForPack,
-  ensurePack,
+  checkTuningPack,
+  parseTuningPack,
+  type TuningPack,
+} from "@features/export/model/schema";
+import {
   buildTemplatePack,
-  togglePackSpelling,
+  ensurePack,
   getSeedSnapshot,
-  isTuningNoteNode,
+  type EditorPack,
+  type PackEditorMode,
 } from "@features/export/model/tuningPackNormalization";
+import { getNeckFilterMode } from "@features/export/model/tuningPackDraft";
+import type { NoteNaming } from "@features/instrument/model/controlModel";
+import TuningPackForm from "@features/export/components/TuningPackForm";
+import TuningPackPreview from "@features/export/components/TuningPackPreview";
+import TuningPackChecks from "@features/export/components/TuningPackChecks";
+import PackJsonReference from "@features/export/components/PackJsonReference";
 
-function toJsonPointer(path) {
-  const parts = path.map((part) =>
-    String(part).replace(/~/g, "~0").replace(/\//g, "~1"),
-  );
-  return `/${parts.join("/")}`;
+export type TuningPackSubmitOptions = { replaceName?: string };
+
+type EditorView = "form" | "json";
+
+export type TuningPackEditorModalProps = {
+  isOpen: boolean;
+  mode?: PackEditorMode;
+  initialPack?: unknown;
+  originalName?: string;
+  noteNaming?: NoteNaming;
+  onCancel?: () => void;
+  onSubmit?: (pack: TuningPack, options: TuningPackSubmitOptions) => unknown;
+};
+
+function errorMessage(error: unknown): string | undefined {
+  return error instanceof Error ? error.message : undefined;
 }
+
+const toJson = (pack: EditorPack) => JSON.stringify(pack, null, 2);
 
 function TuningPackEditorModal({
   isOpen,
   mode = "create",
   initialPack,
   originalName,
+  noteNaming = "english",
   onCancel,
   onSubmit,
-  themeMode = "light",
-}) {
+}: TuningPackEditorModalProps) {
   const { t } = useTranslation();
+  const idBase = useId().replace(/:/g, "");
   const [draft, setDraft] = useState(() => getSeedSnapshot(initialPack, mode));
-  const [error, setError] = useState("");
-  const [pointer, setPointer] = useState(null);
-  const [isHelperCollapsed, toggleHelper] = useToggle(false);
-
-  const [baselineSnapshotString, setBaselineSnapshotString] = useState(() =>
-    JSON.stringify(getSeedSnapshot(initialPack, mode)),
-  );
-
-  const [draftString, setDraftString] = useState(() =>
-    JSON.stringify(getSeedSnapshot(initialPack, mode)),
-  );
-  const [pendingDraftString, setPendingDraftString] = useState(draftString);
-  const [validationMessage, setValidationMessage] = useState("");
-
-  useDebounce(() => setDraftString(pendingDraftString), 120, [
-    pendingDraftString,
-  ]);
+  const [baseline, setBaseline] = useState(() => JSON.stringify(draft));
+  const [view, setView] = useState<EditorView>("form");
+  // JSON view: the text is the source of truth until it parses.
+  const [jsonText, setJsonText] = useState("");
+  const [jsonError, setJsonError] = useState<string | null>(null);
+  const [isSwitchBlocked, setIsSwitchBlocked] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   const onCancelRef = useLatest(onCancel);
   const onSubmitRef = useLatest(onSubmit);
 
   // opening (or a new pack or mode while open) starts from a fresh draft
   const [seeded, setSeeded] = useState({ isOpen, initialPack, mode });
-  const reseed =
+  if (
     seeded.isOpen !== isOpen ||
     seeded.initialPack !== initialPack ||
-    seeded.mode !== mode;
-  if (reseed) {
+    seeded.mode !== mode
+  ) {
     setSeeded({ isOpen, initialPack, mode });
     if (isOpen) {
       const snapshot = getSeedSnapshot(initialPack, mode);
-      const snapshotString = JSON.stringify(snapshot);
       setDraft(snapshot);
-      setBaselineSnapshotString(snapshotString);
-      setDraftString(snapshotString);
-      setPendingDraftString(snapshotString);
-      setError("");
-      setPointer(null);
-      setValidationMessage("");
+      setBaseline(JSON.stringify(snapshot));
+      setView("form");
+      setJsonText("");
+      setJsonError(null);
+      setIsSwitchBlocked(false);
+      setSaveError("");
     }
   }
 
-  const hasUnsavedChanges = useMemo(
-    () => isOpen && baselineSnapshotString !== draftString,
-    [baselineSnapshotString, draftString, isOpen],
-  );
+  const checks = useMemo(() => checkTuningPack(draft), [draft]);
+  const firstProblem = jsonError
+    ? t("editor.jsonInvalid", { error: jsonError })
+    : checks.find((check) => !check.ok)
+      ? t("editor.fixChecks")
+      : "";
+  const isDirty =
+    isOpen && (jsonError !== null || JSON.stringify(draft) !== baseline);
 
-  useDebounce(
-    () => {
-      try {
-        parseTuningPack(draft);
-        setValidationMessage("");
-      } catch (e) {
-        setValidationMessage(e?.message || t("editor.invalidPack"));
-      }
-    },
-    150,
-    [draft, draftString, t],
-  );
+  const updateDraft = useCallback((next: EditorPack) => {
+    setDraft(next);
+    setSaveError("");
+  }, []);
 
-  const handleCancel = useCallback(async () => {
-    if (!isOpen) return;
-
-    if (hasUnsavedChanges) {
-      const shouldDiscard = await confirm({
-        title: t("editor.discardTitle"),
-        message: t("editor.discardMessage"),
-        confirmText: t("editor.discardConfirm"),
-        cancelText: t("editor.keepEditing"),
-        toastId: "confirm-pack-editor-cancel",
-        duration: Infinity,
-      });
-
-      if (!shouldDiscard) {
-        toast(t("editor.continueEditing"), {
-          id: "warn-pack-editor-unsaved",
-          duration: 4000,
-          icon: <FiAlertTriangle size={20} color="var(--accent)" />,
-        });
-        return;
-      }
+  const handleJsonChange = (text: string) => {
+    setJsonText(text);
+    setSaveError("");
+    try {
+      setDraft(ensurePack(JSON.parse(text)));
+      setJsonError(null);
+      setIsSwitchBlocked(false);
+    } catch (error) {
+      setJsonError(errorMessage(error) ?? t("editor.invalidPack"));
     }
+  };
 
-    onCancelRef.current?.();
-  }, [hasUnsavedChanges, isOpen, onCancelRef, t]);
+  const switchView = (next: EditorView) => {
+    if (next === view) return;
+    if (next === "json") {
+      setJsonText(toJson(draft));
+      setJsonError(null);
+    } else if (jsonError) {
+      setIsSwitchBlocked(true);
+      return;
+    }
+    setIsSwitchBlocked(false);
+    setView(next);
+  };
+
+  const handleReloadTemplate = () => {
+    const next = buildTemplatePack(draft);
+    setDraft(next);
+    setJsonText(toJson(next));
+    setJsonError(null);
+    setIsSwitchBlocked(false);
+  };
+
+  const handleCloseCancelled = useCallback(() => {
+    toast(t("editor.continueEditing"), {
+      id: "warn-pack-editor-unsaved",
+      duration: 4000,
+      icon: <FiAlertTriangle size={20} color="var(--accent)" />,
+    });
+  }, [t]);
+
+  const dirtyConfirm = useMemo(
+    () => ({ message: t("editor.discardMessage") }),
+    [t],
+  );
 
   const handleSave = useCallback(() => {
-    if (validationMessage) {
-      toast(validationMessage, {
+    if (firstProblem) {
+      toast(firstProblem, {
         id: "warn-pack-editor-invalid",
         duration: 4000,
         icon: <FiAlertTriangle size={20} color="var(--accent)" />,
       });
       return;
     }
-
     try {
       const normalized = parseTuningPack(draft);
       onSubmitRef.current?.(normalized, {
         replaceName: mode === "edit" ? originalName : undefined,
       });
-    } catch (e) {
-      setError(e?.message || t("editor.saveFailed"));
+    } catch (error) {
+      setSaveError(errorMessage(error) || t("editor.saveFailed"));
     }
-  }, [draft, mode, onSubmitRef, originalName, validationMessage, t]);
+  }, [draft, firstProblem, mode, onSubmitRef, originalName, t]);
 
   useKey(
     (event) =>
@@ -160,221 +187,162 @@ function TuningPackEditorModal({
     },
   );
 
-  const title = useMemo(
-    () =>
-      mode === "edit"
-        ? originalName
-          ? t("editor.editTitleNamed", { name: originalName })
-          : t("editor.editTitle")
-        : t("editor.createTitle"),
-    [mode, originalName, t],
-  );
-
-  const handleDataChange = useCallback(
-    (nextData) => {
-      setDraft(ensurePack(nextData));
-      try {
-        setPendingDraftString(JSON.stringify(ensurePack(nextData)));
-      } catch (serializationError) {
-        const message = serializationError?.message || t("editor.trackFailed");
-        toast.error(message, {
-          id: "pack-editor-track-error",
-        });
-      }
-      setError("");
-    },
-    [t],
-  );
-
-  const handleError = useCallback(
-    (props) => {
-      const message = props?.error?.message ?? t("editor.updateFailed");
-      setError(message);
-    },
-    [t],
-  );
-
-  const handleEditEvent = useCallback(({ event, path }) => {
-    switch (event) {
-      case "startEdit":
-        setPointer(toJsonPointer(path));
-        break;
-      case "startRename":
-        setPointer(`${toJsonPointer(path)} (key)`);
-        break;
-      // Add events describe the parent collection
-      case "startAdd":
-        setPointer(toJsonPointer([...path, "(new)"]));
-        break;
-      case "commitEdit":
-      case "commitRename":
-      case "commitAdd":
-      case "cancelEdit":
-      case "cancelRename":
-      case "cancelAdd":
-        setPointer(null);
-        break;
-    }
-  }, []);
-
-  const isDark = themeMode === "dark";
-  const editorTheme = useMemo(() => buildPackEditorTheme(isDark), [isDark]);
-  const icons = useMemo(() => buildPackEditorIcons(), []);
-
-  const noteMeta = useMemo(() => buildNoteOptionsForPack(draft), [draft]);
-
-  const noteNodeDefinitions = useMemo(() => {
-    if (!noteMeta.noteOptions.length) return [];
-    return [
-      {
-        condition: isTuningNoteNode,
-        component: NoteSelectNode,
-        componentProps: {
-          noteOptions: noteMeta.noteOptions,
-          systemLabel: noteMeta.systemLabel,
-        },
-        showOnEdit: true,
-        showOnView: true,
-        passOriginalNode: true,
-      },
-    ];
-  }, [noteMeta]);
-
-  const winH = useWindowHeight();
-  const editorMaxH = Math.max(240, winH - 280);
-  const isSaveDisabled = Boolean(validationMessage);
-
-  const handleInsertString = useCallback(() => {
-    const pack = ensurePack(draft);
-    const strings = Array.isArray(pack?.tuning?.strings)
-      ? [...pack.tuning.strings]
-      : [];
-
-    if (strings.length >= STR_MAX) {
-      toast(t("editor.maxStrings", { max: STR_MAX }), {
-        id: "pack-editor-string-max",
-      });
-      return;
-    }
-
-    const nextIndex = strings.length + 1;
-    strings.push({
-      label: t("editor.stringLabel", { number: nextIndex }),
-      note: "C4",
-    });
-
-    const nextPack = {
-      ...pack,
-      tuning: { ...pack.tuning, strings },
-    };
-
-    handleDataChange(nextPack);
-  }, [draft, handleDataChange, t]);
-
-  const handleResetTemplate = useCallback(() => {
-    const nextPack = buildTemplatePack(draft);
-    handleDataChange(nextPack);
-    setPointer(null);
-  }, [draft, handleDataChange]);
-
-  const hasSpellingHint =
-    typeof draft?.spelling === "string" && draft.spelling.trim().length > 0;
-
-  const handleToggleSpellingHint = useCallback(() => {
-    const nextPack = togglePackSpelling(draft, "de-h/b");
-    handleDataChange(nextPack);
-    setPointer("spelling");
-    toast.success(
-      hasSpellingHint
-        ? t("editor.spellingRemoved")
-        : t("editor.spellingSet", { spelling: "de-h/b" }),
-    );
-  }, [draft, handleDataChange, hasSpellingHint, t]);
-
-  const handleToggleHelper = useCallback(() => {
-    toggleHelper();
-  }, [toggleHelper]);
+  const title =
+    mode === "edit"
+      ? originalName
+        ? t("editor.editTitleNamed", { name: originalName })
+        : t("editor.editTitle")
+      : t("editor.createTitle");
 
   if (!isOpen) return null;
 
+  const isSaveDisabled = Boolean(firstProblem);
+  const jsonErrorId = `${idBase}-json-error`;
+
   return (
-    <ModalFrame isOpen={isOpen} onClose={handleCancel} ariaLabel={title}>
-      <header className="tv-modal__header">
-        <h2>{title}</h2>
-        <p className="tv-modal__summary">{t("editor.summary")}</p>
-      </header>
-      <div className="tv-modal__body">
-        <div
-          className={`tv-modal__content-grid${
-            isHelperCollapsed ? " is-helper-collapsed" : ""
-          }`}
-        >
-          <PackEditorHelper
-            isCollapsed={isHelperCollapsed}
-            onToggle={handleToggleHelper}
-            icons={icons}
-            hasSpellingHint={hasSpellingHint}
-            onInsertString={handleInsertString}
-            onResetTemplate={handleResetTemplate}
-            onToggleSpellingHint={handleToggleSpellingHint}
-          />
-          <div
-            className="tv-modal__editor"
-            style={{ maxHeight: editorMaxH, overflow: "auto" }}
+    <ModalFrame
+      isOpen={isOpen}
+      onClose={() => onCancelRef.current?.()}
+      size="workspace"
+      title={title}
+      summary={t("editor.summary")}
+      isDirty={isDirty}
+      dirtyConfirm={dirtyConfirm}
+      onCloseCancelled={handleCloseCancelled}
+      headerActions={
+        <SegmentedTabs
+          tabs={[
+            { value: "form", label: t("editor.modeForm") },
+            { value: "json", label: t("editor.modeJson") },
+          ]}
+          value={view}
+          onChange={switchView}
+          label={t("editor.modeLabel")}
+          idBase={idBase}
+          className="self-center"
+          tabClassName="px-3.5"
+        />
+      }
+      bodyClassName="p-0! tablet:grid tablet:grid-cols-[minmax(0,1fr)_minmax(18rem,360px)] tablet:grid-rows-[minmax(0,1fr)] tablet:overflow-hidden"
+      footerStart={
+        isDirty ? (
+          <span className="text-body text-accent">
+            <span aria-hidden="true">● </span>
+            {t("editor.unsaved")}
+          </span>
+        ) : null
+      }
+      footer={
+        <>
+          <ModalCloseButton label={t("common.cancel")} />
+          <button
+            type="button"
+            className={buttonClass("primary")}
+            onClick={handleSave}
+            disabled={isSaveDisabled}
+            title={isSaveDisabled ? firstProblem : undefined}
           >
-            <JsonEditor
-              data={draft}
-              setData={handleDataChange}
-              onError={handleError}
-              onEditEvent={handleEditEvent}
-              theme={editorTheme}
-              customNodeDefinitions={noteNodeDefinitions}
-              className="tv-json-editor"
-              showStringQuotes={false}
-              showCollectionCount
-              collapse={false}
-              indent={2}
+            {t("editor.save")}
+          </button>
+        </>
+      }
+    >
+      <div
+        id={tabPanelId(idBase)}
+        role="tabpanel"
+        aria-labelledby={tabId(idBase, view)}
+        className="flex flex-col gap-4 p-4 tablet:overflow-y-auto tablet:p-5"
+      >
+        {isSwitchBlocked && jsonError ? (
+          <p
+            role="alert"
+            className="m-0 rounded-control border border-danger/40 bg-danger/10 px-3 py-2 text-body text-danger"
+          >
+            {t("editor.jsonBlocked")}
+          </p>
+        ) : null}
+        {view === "form" ? (
+          <TuningPackForm pack={draft} onChange={updateDraft} />
+        ) : (
+          <>
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <label htmlFor={`${idBase}-json`} className={sectionLabelClass}>
+                {t("editor.jsonLabel")}
+              </label>
+              <button
+                type="button"
+                className={buttonClass("ghost")}
+                onClick={handleReloadTemplate}
+              >
+                <FiRotateCcw aria-hidden="true" className="size-4" />
+                {t("editor.reloadTemplate")}
+              </button>
+            </div>
+            <textarea
+              id={`${idBase}-json`}
+              value={jsonText}
+              onChange={(event) => handleJsonChange(event.target.value)}
+              spellCheck={false}
+              autoCapitalize="off"
+              autoComplete="off"
+              aria-invalid={jsonError !== null}
+              aria-describedby={jsonError ? jsonErrorId : undefined}
+              rows={18}
+              className={clsx(
+                "box-border min-h-[18rem] w-full resize-y rounded-[10px] border bg-code-bg p-4 font-mono text-[12.5px] leading-[1.65] font-medium text-code-fg",
+                jsonError ? "border-danger" : "border-line-soft",
+                FOCUS_RING,
+              )}
             />
-          </div>
-        </div>
-        <div className="tv-modal__status" role="status" aria-live="polite">
-          {pointer ? (
-            <span>{t("editor.focused", { pointer })}</span>
-          ) : (
-            <span>{"\u00A0"}</span>
-          )}
-          {validationMessage ? (
-            <span className="tv-modal__error">{validationMessage}</span>
-          ) : null}
-          {error ? <span className="tv-modal__error">{error}</span> : null}
-        </div>
+            {jsonError ? (
+              <p id={jsonErrorId} className="m-0 text-body text-danger">
+                {t("editor.jsonInvalid", { error: jsonError })}
+              </p>
+            ) : null}
+            <PackJsonReference />
+          </>
+        )}
+        {saveError ? (
+          <p role="alert" className="m-0 text-body text-danger">
+            {saveError}
+          </p>
+        ) : null}
       </div>
-      <footer className="tv-modal__footer">
-        <button type="button" className="tv-button" onClick={handleCancel}>
-          {t("common.cancel")}
-        </button>
-        <button
-          type="button"
-          className="tv-button"
-          onClick={handleSave}
-          disabled={isSaveDisabled}
-          aria-disabled={isSaveDisabled}
-          title={isSaveDisabled ? validationMessage : undefined}
-        >
-          {t("editor.save")}
-        </button>
-      </footer>
+
+      <aside
+        className={clsx(
+          asideClass,
+          "gap-[18px] border-t p-5 tablet:overflow-y-auto tablet:border-t-0 tablet:border-l",
+        )}
+        aria-label={t("editor.asideLabel")}
+      >
+        <section className="flex flex-col gap-2">
+          <h3 className={overlineClass}>{t("editor.preview")}</h3>
+          <TuningPackPreview
+            pack={draft}
+            neckFilterMode={getNeckFilterMode(draft)}
+            noteNaming={noteNaming}
+          />
+        </section>
+        <section className="flex flex-col gap-2" aria-live="polite">
+          <h3 className={overlineClass}>{t("editor.checks")}</h3>
+          <TuningPackChecks
+            checks={checks}
+            stringCount={draft.tuning.strings.length}
+          />
+        </section>
+      </aside>
     </ModalFrame>
   );
 }
 
-function pick(p) {
+function pick(p: TuningPackEditorModalProps) {
   return {
     isOpen: p.isOpen,
     mode: p.mode,
     initialPack: p.initialPack,
     originalName: p.originalName,
-    themeMode: p.themeMode,
+    noteNaming: p.noteNaming,
     onCancel: p.onCancel,
     onSubmit: p.onSubmit,
   };

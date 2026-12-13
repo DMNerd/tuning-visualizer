@@ -1,211 +1,100 @@
-import { useRef, useMemo, useState } from "react";
-import clsx from "clsx";
 import { useTranslation } from "react-i18next";
-import { toast } from "react-hot-toast";
-import Section from "@shared/ui/Section";
-import { withToastPromise } from "@shared/lib/toast";
+import clsx from "clsx";
+import { InspectorDivider, InspectorPanel } from "@shared/ui/Inspector";
+import {
+  inspectorActionClass,
+  inspectorLabelClass,
+} from "@shared/ui/inspectorStyles";
 import { memoWithKeys } from "@shared/lib/memo";
+import { useDialogStore } from "@shared/store/useDialogStore";
+import { FOCUS_RING } from "@shared/ui/buttonStyles";
 import {
-  PNG_EXPORT_SCALE,
-  EXPORT_PADDING,
-} from "@features/export/model/svgExport";
-import {
-  getImportPipelineErrorMessage,
-  IMPORT_PIPELINE_ERROR_CODES,
-  runImportFilePipeline,
-} from "@features/export/model/importPipeline";
-import { ShareConfigModal } from "@features/share";
+  useTuningFileImport,
+  type ImportFromJson,
+} from "@features/export/hooks/useTuningFileImport";
+
+export type { ImportFromJson };
+
+export type ExportControlsProps = {
+  exportCurrent?: () => unknown;
+  exportAll?: () => unknown;
+  importFromJson?: ImportFromJson;
+  onManageCustom?: () => void;
+};
 
 function ExportControls({
-  boardRef,
-  fileBase,
-  downloadPNG,
-  downloadSVG,
-  printFretboard,
-  buildHeader,
   exportCurrent,
   exportAll,
   importFromJson,
   onManageCustom,
-  shareState,
-}) {
+}: ExportControlsProps) {
   const { t } = useTranslation();
-  const fileInputRef = useRef(null);
-  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
-  const safeFileBase = useMemo(() => fileBase || "fretboard", [fileBase]);
+  const showDialog = useDialogStore((state) => state.showDialog);
+  const { triggerImport, inputProps } = useTuningFileImport(importFromJson);
 
-  const doDownloadPNG = () =>
-    withToastPromise(
-      () =>
-        downloadPNG?.(
-          boardRef?.current,
-          safeFileBase,
-          PNG_EXPORT_SCALE,
-          EXPORT_PADDING,
-          buildHeader?.(),
-        ),
-      {
-        loading: t("export.pngLoading"),
-        success: t("export.pngSuccess"),
-        error: t("export.pngError"),
-      },
-      "export-png",
-    );
-
-  const doDownloadSVG = () =>
-    withToastPromise(
-      () => downloadSVG?.(boardRef?.current, safeFileBase, buildHeader?.()),
-      {
-        loading: t("export.svgLoading"),
-        success: t("export.svgSuccess"),
-        error: t("export.svgError"),
-      },
-      "export-svg",
-    );
-
-  const doPrint = () =>
-    withToastPromise(
-      () => printFretboard?.(boardRef?.current, buildHeader?.()),
-      {
-        loading: t("export.printLoading"),
-        success: t("export.printSuccess"),
-        error: t("export.printError"),
-      },
-      "export-print",
-    );
-
-  const doExportCurrent = () => exportCurrent?.();
-  const doExportAll = () => exportAll?.();
-  const doManageCustom = () => onManageCustom?.();
-  const doOpenShareModal = () => setIsShareModalOpen(true);
-  const triggerImport = () => fileInputRef.current?.click();
-
-  const onFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    const result = await runImportFilePipeline({
-      file,
-      importFromJson,
-    });
-
-    if (!result.ok) {
-      const toastMessage = getImportPipelineErrorMessage(result.error);
-
-      switch (result.error.code) {
-        case IMPORT_PIPELINE_ERROR_CODES.INVALID_FILE_TYPE:
-        case IMPORT_PIPELINE_ERROR_CODES.FILE_TOO_LARGE:
-        case IMPORT_PIPELINE_ERROR_CODES.NO_FILE:
-        case IMPORT_PIPELINE_ERROR_CODES.FILE_READ_FAILED:
-        case IMPORT_PIPELINE_ERROR_CODES.INVALID_JSON:
-          toast.error(toastMessage, { id: "import-tunings" });
-          break;
-        case IMPORT_PIPELINE_ERROR_CODES.IMPORT_FAILED:
-        default:
-          break;
-      }
-
-      if (result.error.cause) {
-        console.error(result.error.cause);
-      }
-    }
-
-    e.target.value = "";
-    return result;
-  };
+  const fileRow = (label: string, onClick: () => void) => (
+    <button
+      type="button"
+      className={inspectorActionClass("outline", { tall: true, spread: true })}
+      onClick={onClick}
+    >
+      {label}
+      <span className="font-mono text-[11px] text-muted" aria-hidden="true">
+        {".json"}
+      </span>
+    </button>
+  );
 
   return (
-    <Section id="export-controls" title={t("export.title")}>
-      <div className={clsx("tv-controls", "tv-controls--export")}>
-        <div className="tv-controls__grid--two">
-          <button
-            type="button"
-            className="tv-button tv-button--block"
-            onClick={doDownloadPNG}
-          >
-            {t("export.png")}
-          </button>
-          <button
-            type="button"
-            className="tv-button tv-button--block"
-            onClick={doDownloadSVG}
-          >
-            {t("export.svg")}
-          </button>
-          <button
-            type="button"
-            className="tv-button tv-button--block"
-            onClick={doPrint}
-          >
-            {t("export.print")}
-          </button>
-          <button
-            type="button"
-            className="tv-button tv-button--block"
-            onClick={doExportCurrent}
-          >
-            {t("export.current")}
-          </button>
-          <button
-            type="button"
-            className="tv-button tv-button--block"
-            onClick={doExportAll}
-          >
-            {t("export.all")}
-          </button>
-          <button
-            type="button"
-            className="tv-button tv-button--block"
-            onClick={doManageCustom}
-            disabled={!onManageCustom}
-          >
-            {t("export.manage")}
-          </button>
-          <button
-            type="button"
-            className="tv-button tv-button--block"
-            onClick={triggerImport}
-          >
-            {t("export.import")}
-          </button>
-          <button
-            type="button"
-            className="tv-button tv-button--block"
-            onClick={doOpenShareModal}
-            disabled={!shareState}
-          >
-            {t("export.quickshare")}
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={onFileChange}
-            hidden
-          />
-        </div>
+    <InspectorPanel id="export-controls" title={t("export.title")}>
+      <div className="flex min-w-0 flex-col gap-2">
+        <button
+          type="button"
+          className={clsx(
+            "inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-[8px] border-0 bg-root px-3 font-[inherit] text-[13px] font-semibold text-on-root transition-[filter] hover:brightness-110 tablet:min-h-10",
+            FOCUS_RING,
+          )}
+          onClick={() => showDialog("share")}
+          aria-haspopup="dialog"
+        >
+          {t("export.openShare")}
+        </button>
+        <span className="text-[11.5px] text-muted">
+          {t("export.openShareHint")}
+        </span>
       </div>
-      <ShareConfigModal
-        isOpen={isShareModalOpen}
-        onClose={() => setIsShareModalOpen(false)}
-        appShareState={shareState}
-      />
-    </Section>
+
+      <InspectorDivider />
+
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <span className={clsx(inspectorLabelClass, "pb-0.5")}>
+          {t("export.tuningFiles")}
+        </span>
+        {fileRow(t("export.current"), () => void exportCurrent?.())}
+        {fileRow(t("export.all"), () => void exportAll?.())}
+        {fileRow(t("export.import"), triggerImport)}
+        <input {...inputProps} />
+        <button
+          type="button"
+          className={inspectorActionClass("raised", { tall: true })}
+          onClick={() => onManageCustom?.()}
+          disabled={!onManageCustom}
+          aria-haspopup="dialog"
+        >
+          {t("export.manage")}
+        </button>
+      </div>
+    </InspectorPanel>
   );
 }
 
 // React Profiler note: export controls are callback/ref heavy and do not depend
 // on deep nested structures; top-level key checks avoid `dequal` cost.
 const ExportControlsMemo = memoWithKeys(ExportControls, [
-  "boardRef",
-  "fileBase",
-  "downloadPNG",
-  "downloadSVG",
-  "printFretboard",
-  "buildHeader",
   "exportCurrent",
   "exportAll",
   "importFromJson",
   "onManageCustom",
-  "shareState",
 ]);
 
 export default ExportControlsMemo;

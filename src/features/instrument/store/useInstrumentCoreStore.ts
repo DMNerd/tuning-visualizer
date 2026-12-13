@@ -13,10 +13,16 @@ import {
 import { STORAGE_KEYS } from "@shared/lib/storage/storageKeys";
 import { createScopedStorage } from "@shared/lib/storage/scopedStorage";
 import { clamp, clampNumeric } from "@shared/lib/math";
-import { applyValueOrUpdaterOnDraft } from "@shared/lib/applyValueOrUpdaterOnDraft";
+import {
+  applyValueOrUpdaterOnDraft,
+  type ValueOrUpdater,
+} from "@shared/lib/applyValueOrUpdaterOnDraft";
+import { isPlainObject } from "@shared/lib/object";
+import type { BoardMeta, StringMeta } from "@domain/meta/meta";
 import {
   coerceNeckFilterMode,
   NECK_FILTER_MODES,
+  type NeckFilterModeId,
 } from "@domain/presets/neckFilterModes";
 import {
   cleanupLegacyInstrumentCoreKeys,
@@ -26,13 +32,71 @@ import {
   syncGlobalDefaultTunings,
 } from "@features/instrument/store/instrumentCoreLegacyStorage";
 
-function resolvePersistedNeckFilterMode(persistedState) {
-  return coerceNeckFilterMode(
-    persistedState?.neckFilterMode ?? NECK_FILTER_MODES.NONE,
-  );
+// Keyed by defaultTuningKey(); values are unvalidated saved entries.
+export type UserDefaultTuningMap = Record<string, unknown>;
+
+export type InstrumentCoreData = {
+  strings: number;
+  frets: number;
+  isHydrated: boolean;
+  fretsTouched: boolean;
+  tuning: string[];
+  tuningAtomicEpoch: number;
+  stringMeta: StringMeta[] | null;
+  boardMeta: BoardMeta | null;
+  neckFilterMode: NeckFilterModeId;
+  userDefaultTuningMap: UserDefaultTuningMap;
+};
+
+export type InstrumentCoreActions = {
+  setStrings: (strings: number) => void;
+  setHydrated: (isHydrated?: boolean) => void;
+  setFrets: (frets: number) => void;
+  setFretsTouched: (fretsTouched: boolean) => void;
+  setFretsUI: (frets: number) => void;
+  setTuning: (valueOrUpdater: ValueOrUpdater<string[]>) => void;
+  setTuningAtomic: (valueOrUpdater: ValueOrUpdater<string[]>) => void;
+  setStringMeta: (stringMeta: StringMeta[] | null) => void;
+  updateStringMeta: (draftUpdater: ValueOrUpdater<StringMeta[] | null>) => void;
+  setBoardMeta: (boardMeta: BoardMeta | null) => void;
+  setNeckFilterMode: (neckFilterMode: unknown) => void;
+  updateBoardMeta: (draftUpdater: ValueOrUpdater<BoardMeta | null>) => void;
+  setUserDefaultTuningMap: (
+    valueOrUpdater: ValueOrUpdater<UserDefaultTuningMap>,
+  ) => void;
+  updateUserDefaultTuningMap: (
+    valueOrUpdater: ValueOrUpdater<UserDefaultTuningMap>,
+  ) => void;
+  resetInstrumentPrefs: (
+    nextStringsFactory: number,
+    nextFretsFactory: number,
+  ) => void;
+  resetCore: () => void;
+};
+
+export type InstrumentCoreState = InstrumentCoreData & InstrumentCoreActions;
+
+export type InstrumentCorePersistedState = {
+  strings: number;
+  frets: number;
+  neckFilterMode?: NeckFilterModeId;
+  userDefaultTuningMap: UserDefaultTuningMap;
+};
+
+function resolvePersistedNeckFilterMode(
+  persistedState: unknown,
+): NeckFilterModeId {
+  const persistedMode = isPlainObject(persistedState)
+    ? persistedState.neckFilterMode
+    : undefined;
+  return coerceNeckFilterMode(persistedMode ?? NECK_FILTER_MODES.NONE);
 }
 
-function applyTuningDraft(state, valueOrUpdater, { atomic = false } = {}) {
+function applyTuningDraft(
+  state: InstrumentCoreState,
+  valueOrUpdater: ValueOrUpdater<string[]>,
+  { atomic = false }: { atomic?: boolean } = {},
+): void {
   if (typeof valueOrUpdater === "function" && !Array.isArray(state.tuning)) {
     state.tuning = [];
   }
@@ -40,10 +104,12 @@ function applyTuningDraft(state, valueOrUpdater, { atomic = false } = {}) {
   if (atomic) state.tuningAtomicEpoch += 1;
 }
 
-export const useInstrumentCoreStore = create(
+export const useInstrumentCoreStore = create<InstrumentCoreState>()(
   persist(
     immer((set) => {
-      const updateUserDefaultTuningMap = (valueOrUpdater) =>
+      const updateUserDefaultTuningMap = (
+        valueOrUpdater: ValueOrUpdater<UserDefaultTuningMap>,
+      ) =>
         set((state) => {
           applyValueOrUpdaterOnDraft(
             state,
@@ -134,11 +200,8 @@ export const useInstrumentCoreStore = create(
       name: STORAGE_KEYS.INSTRUMENT_CORE,
       version: 3,
       storage: createJSONStorage(() => createScopedStorage()),
-      migrate: (persistedState) => {
-        const hasPersisted =
-          persistedState &&
-          typeof persistedState === "object" &&
-          !Array.isArray(persistedState);
+      migrate: (persistedState): InstrumentCorePersistedState => {
+        const hasPersisted = isPlainObject(persistedState);
 
         const {
           strings: legacyStrings,
@@ -178,7 +241,7 @@ export const useInstrumentCoreStore = create(
           userDefaultTuningMap: legacyDefaults.value,
         };
       },
-      partialize: (state) => ({
+      partialize: (state): InstrumentCorePersistedState => ({
         strings: state.strings,
         frets: state.frets,
         neckFilterMode: state.neckFilterMode,
@@ -188,6 +251,7 @@ export const useInstrumentCoreStore = create(
         if (!persisted) {
           return current;
         }
+        const persistedFields = isPlainObject(persisted) ? persisted : {};
         const {
           strings: legacyStrings,
           frets: legacyFrets,
@@ -201,13 +265,13 @@ export const useInstrumentCoreStore = create(
           ...current,
           ...persisted,
           strings: clampNumeric(
-            persisted?.strings,
+            persistedFields.strings,
             STR_MIN,
             STR_MAX,
             legacyStrings.value,
           ),
           frets: clampNumeric(
-            persisted?.frets,
+            persistedFields.frets,
             FRETS_MIN,
             FRETS_MAX,
             legacyFrets.value,
@@ -225,7 +289,7 @@ export const useInstrumentCoreStore = create(
   ),
 );
 
-export const selectInstrumentCoreState = (state) => ({
+export const selectInstrumentCoreState = (state: InstrumentCoreState) => ({
   strings: state.strings,
   frets: state.frets,
   isHydrated: state.isHydrated,
@@ -238,7 +302,7 @@ export const selectInstrumentCoreState = (state) => ({
   userDefaultTuningMap: state.userDefaultTuningMap,
 });
 
-export const selectInstrumentCoreActions = (state) => ({
+export const selectInstrumentCoreActions = (state: InstrumentCoreState) => ({
   setStrings: state.setStrings,
   setFrets: state.setFrets,
   setFretsTouched: state.setFretsTouched,
@@ -256,15 +320,23 @@ export const selectInstrumentCoreActions = (state) => ({
   resetCore: state.resetCore,
 });
 
-export const selectInstrumentStrings = (state) => state.strings;
-export const selectInstrumentFrets = (state) => state.frets;
-export const selectInstrumentFretsTouched = (state) => state.fretsTouched;
-export const selectInstrumentTuning = (state) => state.tuning;
-export const selectInstrumentTuningAtomicEpoch = (state) =>
+export const selectInstrumentStrings = (state: InstrumentCoreState) =>
+  state.strings;
+export const selectInstrumentFrets = (state: InstrumentCoreState) =>
+  state.frets;
+export const selectInstrumentFretsTouched = (state: InstrumentCoreState) =>
+  state.fretsTouched;
+export const selectInstrumentTuning = (state: InstrumentCoreState) =>
+  state.tuning;
+export const selectInstrumentTuningAtomicEpoch = (state: InstrumentCoreState) =>
   state.tuningAtomicEpoch;
-export const selectInstrumentStringMeta = (state) => state.stringMeta;
-export const selectInstrumentBoardMeta = (state) => state.boardMeta;
-export const selectInstrumentDefaultTuningMap = (state) =>
+export const selectInstrumentStringMeta = (state: InstrumentCoreState) =>
+  state.stringMeta;
+export const selectInstrumentBoardMeta = (state: InstrumentCoreState) =>
+  state.boardMeta;
+export const selectInstrumentDefaultTuningMap = (state: InstrumentCoreState) =>
   state.userDefaultTuningMap;
-export const selectNeckFilterMode = (state) => state.neckFilterMode;
-export const selectInstrumentCoreIsHydrated = (state) => state.isHydrated;
+export const selectNeckFilterMode = (state: InstrumentCoreState) =>
+  state.neckFilterMode;
+export const selectInstrumentCoreIsHydrated = (state: InstrumentCoreState) =>
+  state.isHydrated;

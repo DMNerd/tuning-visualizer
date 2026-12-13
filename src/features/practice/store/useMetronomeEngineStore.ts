@@ -1,7 +1,40 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 
-const INITIAL_ENGINE_STATE = {
+export interface MetronomeCursor {
+  currentBeat: number;
+  currentBar: number;
+}
+
+export interface MetronomeEngineData extends MetronomeCursor {
+  isPlaying: boolean;
+  audioReady: boolean;
+  audioError: string;
+  practiceSecondsRemaining: number | null;
+}
+
+export interface MetronomeEngineActions {
+  setIsPlaying: (isPlaying: boolean) => void;
+  setCurrentBeat: (currentBeat: number) => void;
+  setCurrentBar: (currentBar: number) => void;
+  setCursor: (cursor: MetronomeCursor) => void;
+  setAudioReady: (audioReady: boolean) => void;
+  setAudioError: (audioError: string) => void;
+  setPracticeSecondsRemaining: (
+    practiceSecondsRemaining: number | null,
+  ) => void;
+  resetCursorState: () => void;
+  resetPlaybackState: () => void;
+}
+
+export type MetronomeEngineState = MetronomeEngineData & MetronomeEngineActions;
+
+export type MetronomePlaybackStatus = Omit<
+  MetronomeEngineData,
+  keyof MetronomeCursor
+>;
+
+const INITIAL_ENGINE_STATE: MetronomeEngineData = {
   isPlaying: false,
   currentBeat: 1,
   currentBar: 1,
@@ -10,7 +43,7 @@ const INITIAL_ENGINE_STATE = {
   practiceSecondsRemaining: null,
 };
 
-export const useMetronomeEngineStore = create(
+export const useMetronomeEngineStore = create<MetronomeEngineState>()(
   immer((set) => ({
     ...INITIAL_ENGINE_STATE,
     setIsPlaying: (isPlaying) => set({ isPlaying }),
@@ -37,7 +70,9 @@ export const useMetronomeEngineStore = create(
   })),
 );
 
-export const selectMetronomeEngineState = (state) => ({
+export const selectMetronomeEngineState = (
+  state: MetronomeEngineState,
+): MetronomeEngineData => ({
   isPlaying: state.isPlaying,
   currentBeat: state.currentBeat,
   currentBar: state.currentBar,
@@ -45,18 +80,24 @@ export const selectMetronomeEngineState = (state) => ({
   audioError: state.audioError,
   practiceSecondsRemaining: state.practiceSecondsRemaining,
 });
-export const selectMetronomeEnginePlaybackState = (state) => ({
+export const selectMetronomeEnginePlaybackState = (
+  state: MetronomeEngineState,
+): MetronomePlaybackStatus => ({
   isPlaying: state.isPlaying,
   audioReady: state.audioReady,
   audioError: state.audioError,
   practiceSecondsRemaining: state.practiceSecondsRemaining,
 });
-export const selectMetronomeEngineCursorState = (state) => ({
+export const selectMetronomeEngineCursorState = (
+  state: MetronomeEngineState,
+): MetronomeCursor => ({
   currentBeat: state.currentBeat,
   currentBar: state.currentBar,
 });
 
-export const selectMetronomeEngineActions = (state) => ({
+export const selectMetronomeEngineActions = (
+  state: MetronomeEngineState,
+): MetronomeEngineActions => ({
   setIsPlaying: state.setIsPlaying,
   setCurrentBeat: state.setCurrentBeat,
   setCurrentBar: state.setCurrentBar,
@@ -68,10 +109,16 @@ export const selectMetronomeEngineActions = (state) => ({
   resetPlaybackState: state.resetPlaybackState,
 });
 
-export const selectMetronomeIsPlaying = (state) => state.isPlaying;
-export const selectMetronomeCurrentBeat = (state) => state.currentBeat;
-export const selectMetronomeCurrentBar = (state) => state.currentBar;
-export const selectMetronomeAudioReady = (state) => state.audioReady;
-export const selectMetronomeAudioError = (state) => state.audioError;
-export const selectMetronomePracticeSecondsRemaining = (state) =>
-  state.practiceSecondsRemaining;
+export const selectMetronomeIsPlaying = (state: MetronomeEngineState) =>
+  state.isPlaying;
+export const selectMetronomeCurrentBeat = (state: MetronomeEngineState) =>
+  state.currentBeat;
+export const selectMetronomeCurrentBar = (state: MetronomeEngineState) =>
+  state.currentBar;
+export const selectMetronomeAudioReady = (state: MetronomeEngineState) =>
+  state.audioReady;
+export const selectMetronomeAudioError = (state: MetronomeEngineState) =>
+  state.audioError;
+export const selectMetronomePracticeSecondsRemaining = (
+  state: MetronomeEngineState,
+) => state.practiceSecondsRemaining;

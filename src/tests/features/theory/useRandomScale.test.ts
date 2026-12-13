@@ -7,11 +7,11 @@ import {
   formatRandomizedScaleAnnouncement,
 } from "@features/theory/hooks/useRandomScale";
 
-test("applyRandomizedScale updates state by randomize mode", () => {
+void test("applyRandomizedScale updates state by randomize mode", () => {
   const result = { root: "D", scale: "Dorian" };
 
-  const rootChanges = [];
-  const scaleChanges = [];
+  const rootChanges: [string, string][] = [];
+  const scaleChanges: [string, string][] = [];
 
   applyRandomizedScale({
     result,
@@ -44,7 +44,7 @@ test("applyRandomizedScale updates state by randomize mode", () => {
   ]);
 });
 
-test("formatRandomizedScaleAnnouncement includes the upcoming value", () => {
+void test("formatRandomizedScaleAnnouncement includes the upcoming value", () => {
   const result = { root: "A", scale: "Mixolydian" };
 
   assert.equal(

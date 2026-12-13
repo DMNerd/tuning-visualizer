@@ -5,12 +5,13 @@ import {
   migrateScaleFavoriteKey,
   migrateScaleLabel,
   scalesForSystem,
+  type ScaleDef,
 } from "@domain/theory/scales";
 
-const byLabel = (scales) =>
+const byLabel = (scales: ScaleDef[]) =>
   Object.fromEntries(scales.map(({ label, pcs }) => [label, pcs]));
 
-test("12-TET offers the theory engine's scales, sorted by label", () => {
+void test("12-TET offers the theory engine's scales, sorted by label", () => {
   const scales = scalesForSystem("12-TET", 12);
   const labels = scales.map(({ label }) => label);
   assert.deepEqual(
@@ -26,7 +27,7 @@ test("12-TET offers the theory engine's scales, sorted by label", () => {
   assert.equal(pcs["Rast"], undefined);
 });
 
-test("microtonal scales where ups and downs are finer than sharps", () => {
+void test("microtonal scales where ups and downs are finer than sharps", () => {
   const pcs = byLabel(scalesForSystem("24-TET", 24));
   assert.deepEqual(pcs["Rast"], [0, 4, 7, 10, 14, 18, 21]);
   assert.deepEqual(pcs["Husayni"], [0, 3, 6, 10, 14, 17, 20]);
@@ -38,7 +39,7 @@ test("microtonal scales where ups and downs are finer than sharps", () => {
   );
 });
 
-test("temperament scales in their EDOs", () => {
+void test("temperament scales in their EDOs", () => {
   assert.deepEqual(
     byLabel(scalesForSystem("22-TET", 22))["Porcupine[7]"],
     [0, 4, 7, 10, 13, 16, 19],
@@ -50,7 +51,7 @@ test("temperament scales in their EDOs", () => {
   );
 });
 
-test("labels are unique and the chromatic scale has every step", () => {
+void test("labels are unique and the chromatic scale has every step", () => {
   for (const edo of [12, 19, 24, 31]) {
     const scales = scalesForSystem(`${edo}-TET`, edo);
     const labels = scales.map(({ label }) => label);
@@ -59,7 +60,7 @@ test("labels are unique and the chromatic scale has every step", () => {
   }
 });
 
-test("scales with the same notes are listed once", () => {
+void test("scales with the same notes are listed once", () => {
   for (const edo of [7, 12, 19, 24]) {
     const keys = scalesForSystem(`${edo}-TET`, edo).map(({ pcs }) =>
       pcs.join(","),
@@ -68,7 +69,7 @@ test("scales with the same notes are listed once", () => {
   }
 });
 
-test("migrateScaleLabel maps labels of older versions", () => {
+void test("migrateScaleLabel maps labels of older versions", () => {
   assert.equal(migrateScaleLabel("Major (Ionian)"), "Major");
   assert.equal(migrateScaleLabel("24TET Major (Ionian)"), "Major");
   assert.equal(migrateScaleLabel("24TET Dorian (doubled)"), "Dorian");
@@ -86,7 +87,7 @@ test("migrateScaleLabel maps labels of older versions", () => {
   assert.equal(migrateScaleLabel("Porcupine[7]"), "Porcupine[7]");
 });
 
-test("migrateScaleFavoriteKey keeps the system id", () => {
+void test("migrateScaleFavoriteKey keeps the system id", () => {
   assert.equal(
     migrateScaleFavoriteKey("12-TET-Major (Ionian)"),
     "12-TET-Major",

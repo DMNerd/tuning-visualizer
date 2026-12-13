@@ -1,9 +1,33 @@
 import { Fragment, useCallback, useMemo } from "react";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
-import { isMicrotonalChordType } from "@domain/theory/chords";
+import { isMicrotonalChordType, type ChordType } from "@domain/theory/chords";
 import { normalizeStringList } from "@shared/lib/normalizeStringList";
-import BaseCombobox, { VirtualSpacer } from "@shared/ui/BaseCombobox";
+import BaseCombobox, {
+  type ComboboxListRenderProps,
+} from "@shared/ui/BaseCombobox";
+
+export interface ChordTypeOption {
+  type: ChordType;
+  label: string;
+  isMicrotonal: boolean;
+}
+
+interface ChordTypeSection {
+  key: string;
+  label: string;
+  options: ChordTypeOption[];
+}
+
+export type ChordTypePickerProps = {
+  id?: string;
+  chordTypes: readonly ChordType[];
+  labels?: Record<ChordType, string> | null;
+  selectedType: ChordType;
+  onSelect?: (type: ChordType) => void;
+  placeholder?: string;
+  ariaLabelledBy?: string;
+};
 
 const SECTION_LABEL_KEYS = {
   standard: "theory.sectionStandard",
@@ -18,26 +42,29 @@ export default function ChordTypePicker({
   onSelect: handleSelect,
   placeholder,
   ariaLabelledBy,
-}) {
+}: ChordTypePickerProps) {
   const { t } = useTranslation();
   const normalizedOptions = useMemo(() => {
-    const seen = new Set();
-    return normalizeStringList(chordTypes).reduce((acc, type) => {
-      if (seen.has(type)) return acc;
-      seen.add(type);
-      const label = labels?.[type] ?? type;
-      acc.push({
-        type,
-        label,
-        isMicrotonal: isMicrotonalChordType(type),
-      });
-      return acc;
-    }, []);
+    const seen = new Set<string>();
+    return normalizeStringList(chordTypes).reduce<ChordTypeOption[]>(
+      (acc, type) => {
+        if (seen.has(type)) return acc;
+        seen.add(type);
+        const label = labels?.[type] ?? type;
+        acc.push({
+          type,
+          label,
+          isMicrotonal: isMicrotonalChordType(type),
+        });
+        return acc;
+      },
+      [],
+    );
   }, [chordTypes, labels]);
 
   const sections = useMemo(() => {
-    const standard = [];
-    const microtonal = [];
+    const standard: ChordTypeOption[] = [];
+    const microtonal: ChordTypeOption[] = [];
     normalizedOptions.forEach((option) => {
       if (option.isMicrotonal) {
         microtonal.push(option);
@@ -46,7 +73,7 @@ export default function ChordTypePicker({
       }
     });
 
-    const list = [];
+    const list: ChordTypeSection[] = [];
     if (standard.length > 0) {
       list.push({
         key: "standard",
@@ -72,11 +99,14 @@ export default function ChordTypePicker({
     [sections],
   );
 
-  const getOptionKey = useCallback((opt) => opt.type, []);
-  const getOptionLabel = useCallback((opt) => opt.label, []);
-  const getFilterTerms = useCallback((opt) => [opt.label, opt.type], []);
+  const getOptionKey = useCallback((opt: ChordTypeOption) => opt.type, []);
+  const getOptionLabel = useCallback((opt: ChordTypeOption) => opt.label, []);
+  const getFilterTerms = useCallback(
+    (opt: ChordTypeOption) => [opt.label, opt.type],
+    [],
+  );
   const handleOptionSelect = useCallback(
-    (option) => {
+    (option: ChordTypeOption | null | undefined) => {
       if (!option) return;
       handleSelect?.(option.type);
     },
@@ -88,14 +118,13 @@ export default function ChordTypePicker({
       favoriteCount,
       listProps,
       renderOptionItem,
-      virtualization,
-    }) => {
+    }: ComboboxListRenderProps<ChordTypeOption>) => {
       const available = new Set(options.map((opt) => opt.type));
       const favorites = options
         .slice(0, favoriteCount)
         .filter((opt) => sectionTypes.has(opt.type));
       const favoriteTypes = new Set(favorites.map((opt) => opt.type));
-      const listedSections = [
+      const listedSections: ChordTypeSection[] = [
         ...(favorites.length > 0
           ? [
               {
@@ -115,60 +144,37 @@ export default function ChordTypePicker({
       const optionIndexByType = new Map(
         options.map((option, index) => [option.type, index]),
       );
-      const shouldVirtualize = virtualization?.shouldVirtualize;
-      const virtualItems = shouldVirtualize
-        ? virtualization.getVirtualItems()
-        : [];
-      const visibleIndexes = shouldVirtualize
-        ? new Set(virtualItems.map((item) => item.index))
-        : null;
-
       return (
         <ul
           {...listProps}
-          ref={virtualization?.listRef ?? listProps.ref}
+          ref={listProps.ref}
           className={clsx(
             "tv-combobox__list",
             "tv-chord-type-picker__list",
             listProps?.className,
           )}
-          style={shouldVirtualize ? { gap: 0 } : undefined}
         >
-          {shouldVirtualize ? (
-            <VirtualSpacer height={virtualization.paddingTop} />
-          ) : null}
           {listedSections
             .map((section) => {
               const sectionOptions = section.options;
               if (sectionOptions.length === 0) return null;
               return (
                 <Fragment key={section.key}>
-                  {!shouldVirtualize ? (
-                    <li
-                      role="presentation"
-                      className="tv-chord-type-picker__section"
-                    >
-                      <span className="tv-chord-type-picker__section-label">
-                        {section.label}
-                      </span>
-                    </li>
-                  ) : null}
+                  <li
+                    role="presentation"
+                    className="tv-chord-type-picker__section"
+                  >
+                    <span className="tv-chord-type-picker__section-label">
+                      {section.label}
+                    </span>
+                  </li>
                   {sectionOptions.map((option) => {
                     const originalIndex = optionIndexByType.get(option.type);
                     if (typeof originalIndex !== "number") return null;
-                    if (visibleIndexes && !visibleIndexes.has(originalIndex)) {
-                      return null;
-                    }
                     return renderOptionItem(option, originalIndex, {
                       className: clsx("tv-chord-type-picker__option", {
                         "is-microtonal": option.isMicrotonal,
                       }),
-                      optionProps: shouldVirtualize
-                        ? {
-                            ref: virtualization.rowVirtualizer.measureElement,
-                            "data-index": originalIndex,
-                          }
-                        : undefined,
                       content: (
                         <span className="tv-combobox__option-title">
                           {option.label}
@@ -180,9 +186,6 @@ export default function ChordTypePicker({
               );
             })
             .filter(Boolean)}
-          {shouldVirtualize ? (
-            <VirtualSpacer height={virtualization.paddingBottom} />
-          ) : null}
           {options.length === 0 ? (
             <li className="tv-combobox__empty" role="presentation">
               {t("theory.noChordTypes")}
@@ -204,6 +207,7 @@ export default function ChordTypePicker({
       getOptionLabel={getOptionLabel}
       getFilterTerms={getFilterTerms}
       renderList={renderList}
+      enableVirtualization={false}
       favoritesScope="chord"
       placeholder={placeholder ?? t("theory.searchChordTypes")}
       aria-labelledby={ariaLabelledBy}

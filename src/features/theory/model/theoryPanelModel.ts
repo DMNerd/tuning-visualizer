@@ -1,10 +1,19 @@
+import type { TFunction } from "i18next";
 import i18n from "@shared/i18n";
 
+export interface ChordFit {
+  inScale: number;
+  total: number;
+  outside: number;
+  text: string | null;
+  kind: "success" | "warning";
+}
+
 export function buildChordFit(
-  scaleTonePcs = [],
-  chordTonePcs = null,
-  t = i18n.t,
-) {
+  scaleTonePcs: readonly number[] = [],
+  chordTonePcs: Set<number> | null = null,
+  t: TFunction = i18n.t,
+): ChordFit {
   const chordPcs = chordTonePcs instanceof Set ? [...chordTonePcs] : [];
   const total = chordPcs.length;
   if (total === 0) {

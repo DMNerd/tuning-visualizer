@@ -1,18 +1,27 @@
-// src/hooks/useInlays.js
 import { useMemo } from "react";
 import { uniq } from "@shared/lib/object";
 
+export interface Inlays {
+  inlaySingles: number[];
+  inlayDoubles: number[];
+}
+
 /**
  * Computes center-inlay fret numbers for an N-TET board referenced to 12-TET.
- * Returns { inlaySingles, inlayDoubles } as arrays of fret indices (1..frets).
  */
-export function useInlays({ frets, divisions }) {
+export function useInlays({
+  frets,
+  divisions,
+}: {
+  frets: number;
+  divisions: number;
+}): Inlays {
   return useMemo(() => {
     const N = divisions;
     const maxSemi = Math.floor((frets * 12) / N);
 
     const singleBases = [3, 5, 7, 9, 15, 17, 19, 21];
-    const singleSemis = [];
+    const singleSemis: number[] = [];
     for (let k = 0; k <= Math.ceil(maxSemi / 12); k++) {
       for (const b of singleBases) {
         const s = b + 12 * k;
@@ -20,10 +29,10 @@ export function useInlays({ frets, divisions }) {
       }
     }
 
-    const doubleSemis = [];
+    const doubleSemis: number[] = [];
     for (let s = 12; s <= maxSemi; s += 12) doubleSemis.push(s);
 
-    const semiToWire = (semi) => Math.round((semi * N) / 12);
+    const semiToWire = (semi: number) => Math.round((semi * N) / 12);
 
     const inlaySingles = uniq(singleSemis.map(semiToWire)).filter(
       (f) => f >= 1 && f <= frets,

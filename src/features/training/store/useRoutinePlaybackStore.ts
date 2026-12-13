@@ -1,8 +1,24 @@
 import { create } from "zustand";
+import type { Routine } from "@features/training/model/routine";
+
+export interface RoutinePlaybackData {
+  activeRoutine: Routine | null;
+  stepIndex: number;
+  elapsedBeats: number;
+  isPaused: boolean;
+  requestStop: (() => void) | null;
+}
+
+export interface RoutinePlaybackState extends RoutinePlaybackData {
+  beginRoutine: (routine: Routine, requestStop?: (() => void) | null) => void;
+  setProgress: (stepIndex: number, elapsedBeats: number) => void;
+  setPaused: (isPaused: boolean) => void;
+  clear: () => void;
+}
 
 // Ephemeral, session-only playback state — not persisted, matching
-// useMetronomeEngineStore.js (runtime engine state, not user data).
-const INITIAL_PLAYBACK_STATE = {
+// useMetronomeEngineStore.ts (runtime engine state, not user data).
+const INITIAL_PLAYBACK_STATE: RoutinePlaybackData = {
   activeRoutine: null,
   stepIndex: 0,
   elapsedBeats: 0,
@@ -16,26 +32,28 @@ const INITIAL_PLAYBACK_STATE = {
   requestStop: null,
 };
 
-export const useRoutinePlaybackStore = create((set) => ({
-  ...INITIAL_PLAYBACK_STATE,
+export const useRoutinePlaybackStore = create<RoutinePlaybackState>()(
+  (set) => ({
+    ...INITIAL_PLAYBACK_STATE,
 
-  beginRoutine: (routine, requestStop) =>
-    set({
-      activeRoutine: routine,
-      stepIndex: 0,
-      elapsedBeats: 0,
-      isPaused: false,
-      requestStop: requestStop ?? null,
-    }),
+    beginRoutine: (routine, requestStop) =>
+      set({
+        activeRoutine: routine,
+        stepIndex: 0,
+        elapsedBeats: 0,
+        isPaused: false,
+        requestStop: requestStop ?? null,
+      }),
 
-  setProgress: (stepIndex, elapsedBeats) => set({ stepIndex, elapsedBeats }),
+    setProgress: (stepIndex, elapsedBeats) => set({ stepIndex, elapsedBeats }),
 
-  setPaused: (isPaused) => set({ isPaused: Boolean(isPaused) }),
+    setPaused: (isPaused) => set({ isPaused: Boolean(isPaused) }),
 
-  clear: () => set(INITIAL_PLAYBACK_STATE),
-}));
+    clear: () => set(INITIAL_PLAYBACK_STATE),
+  }),
+);
 
-export const selectRoutinePlaybackState = (state) => ({
+export const selectRoutinePlaybackState = (state: RoutinePlaybackState) => ({
   activeRoutine: state.activeRoutine,
   stepIndex: state.stepIndex,
   elapsedBeats: state.elapsedBeats,
@@ -45,5 +63,7 @@ export const selectRoutinePlaybackState = (state) => ({
 // Single-field selectors for consumers (like the builder modal) that only
 // need to know *whether*/*what* is playing, not live per-beat progress —
 // subscribing to the full state above would re-render on every beat tick.
-export const selectActiveRoutine = (state) => state.activeRoutine;
-export const selectIsRoutinePlaying = (state) => Boolean(state.activeRoutine);
+export const selectActiveRoutine = (state: RoutinePlaybackState) =>
+  state.activeRoutine;
+export const selectIsRoutinePlaying = (state: RoutinePlaybackState) =>
+  Boolean(state.activeRoutine);

@@ -3,11 +3,22 @@ import assert from "node:assert/strict";
 
 import { isHotkey } from "is-hotkey";
 
+import {
+  DISPLAY_DEFAULTS,
+  type DisplayPrefs,
+} from "@shared/config/appDefaults";
 import { toHotkeyCombo } from "@shared/hooks/hotkeyUtils";
-import { createShortcutHandler } from "@shared/hooks/hotkeyHandler";
+import {
+  createShortcutHandler,
+  type ShortcutKeyEvent,
+} from "@shared/hooks/hotkeyHandler";
 import { buildShortcutTableFromRefs } from "@shared/hooks/hotkeysTable";
+import type {
+  HotkeysLiveRef,
+  HotkeysLiveState,
+} from "@shared/hooks/hotkeys.types";
 
-const KEY_CODES = {
+const KEY_CODES: Record<string, number> = {
   " ": 32,
   Enter: 13,
   ArrowDown: 40,
@@ -25,6 +36,12 @@ const makeKeyboardEvent = ({
   ctrlKey = false,
   metaKey = false,
   shiftKey = false,
+}: {
+  key: string;
+  altKey?: boolean;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  shiftKey?: boolean;
 }) => {
   const keyCode =
     KEY_CODES[key] ?? (key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0);
@@ -40,7 +57,7 @@ const makeKeyboardEvent = ({
   };
 };
 
-test("toHotkeyCombo normalizes combo aliases to is-hotkey syntax", () => {
+void test("toHotkeyCombo normalizes combo aliases to is-hotkey syntax", () => {
   assert.equal(toHotkeyCombo("meta+N"), "meta+n");
   assert.equal(toHotkeyCombo("shift+/"), "shift+/");
   assert.equal(toHotkeyCombo("spacebar"), "space");
@@ -48,8 +65,8 @@ test("toHotkeyCombo normalizes combo aliases to is-hotkey syntax", () => {
   assert.equal(toHotkeyCombo("cmdorctrl+n"), "mod+n");
 });
 
-test("is-hotkey matcher is compatible with existing shortcut combos", () => {
-  const cases = [
+void test("is-hotkey matcher is compatible with existing shortcut combos", () => {
+  const cases: [string, ReturnType<typeof makeKeyboardEvent>][] = [
     ["ctrl+n", makeKeyboardEvent({ key: "n", ctrlKey: true })],
     ["meta+n", makeKeyboardEvent({ key: "n", metaKey: true })],
     ["shift+/", makeKeyboardEvent({ key: "?", shiftKey: true })],
@@ -67,15 +84,24 @@ test("is-hotkey matcher is compatible with existing shortcut combos", () => {
   }
 });
 
-const APP_TARGET = { closest: () => null };
-const MODAL_TARGET = {
+type ClosestTarget = { closest: (selector: string) => object | null };
+
+const APP_TARGET: ClosestTarget = { closest: () => null };
+const MODAL_TARGET: ClosestTarget = {
   closest: (selector) =>
-    selector === "[role='dialog'], .tv-modal" ? {} : null,
+    selector.includes("[role='dialog']") &&
+    selector.includes("[role='alertdialog']")
+      ? {}
+      : null,
 };
 
 // Dispatches a keydown for `key` from `target`; returns whether it was
 // preventDefault-ed.
-function fireKey(handler, key, target = APP_TARGET) {
+function fireKey(
+  handler: (event: ShortcutKeyEvent) => void,
+  key: string,
+  target: ClosestTarget = APP_TARGET,
+) {
   let prevented = false;
   handler({
     ...makeKeyboardEvent({ key }),
@@ -101,7 +127,7 @@ function countingShortcuts() {
   return { counter, shortcuts };
 }
 
-function makeLiveRef(overrides = {}) {
+function makeLiveRef(overrides: HotkeysLiveState = {}): HotkeysLiveRef {
   return {
     current: {
       toggleFs: null,
@@ -129,7 +155,7 @@ function makeLiveRef(overrides = {}) {
   };
 }
 
-test("shortcut handler fires in normal app context", () => {
+void test("shortcut handler fires in normal app context", () => {
   const { counter, shortcuts } = countingShortcuts();
   const prevented = fireKey(createShortcutHandler(shortcuts), "f");
 
@@ -137,7 +163,7 @@ test("shortcut handler fires in normal app context", () => {
   assert.equal(prevented, true);
 });
 
-test("shortcut handler ignores events from dialog/modal targets", () => {
+void test("shortcut handler ignores events from dialog/modal targets", () => {
   const { counter, shortcuts } = countingShortcuts();
   const prevented = fireKey(
     createShortcutHandler(shortcuts),
@@ -149,7 +175,7 @@ test("shortcut handler ignores events from dialog/modal targets", () => {
   assert.equal(prevented, false);
 });
 
-test("shortcut handler can be globally disabled via enabled=false", () => {
+void test("shortcut handler can be globally disabled via enabled=false", () => {
   const { counter, shortcuts } = countingShortcuts();
   const handler = createShortcutHandler(shortcuts, { enabled: false });
   const prevented = fireKey(handler, "f");
@@ -158,8 +184,8 @@ test("shortcut handler can be globally disabled via enabled=false", () => {
   assert.equal(prevented, false);
 });
 
-test("hotkey table uses latest strings/frets and callbacks via refs", () => {
-  const calls = [];
+void test("hotkey table uses latest strings/frets and callbacks via refs", () => {
+  const calls: [string, number][] = [];
   const liveRef = makeLiveRef({
     setFrets: (next) => calls.push(["frets", next]),
     handleStringsChange: (next) => calls.push(["strings", next]),
@@ -187,7 +213,7 @@ test("hotkey table uses latest strings/frets and callbacks via refs", () => {
   ]);
 });
 
-test("hotkey table preserves modal gating and supports updated practice actions via refs", () => {
+void test("hotkey table preserves modal gating and supports updated practice actions via refs", () => {
   let initialToggleCalls = 0;
   let latestToggleCalls = 0;
   const liveRef = makeLiveRef({
@@ -215,7 +241,7 @@ test("hotkey table preserves modal gating and supports updated practice actions 
   assert.equal(latestToggleCalls, 1);
 });
 
-test("hotkey table lets keys pass through when their action is not wired", () => {
+void test("hotkey table lets keys pass through when their action is not wired", () => {
   const shortcuts = buildShortcutTableFromRefs(makeLiveRef());
   const handler = createShortcutHandler(shortcuts, { enabled: true });
 
@@ -225,9 +251,9 @@ test("hotkey table lets keys pass through when their action is not wired", () =>
   }
 });
 
-test("accidental hotkey cycles sharp -> flat -> both -> sharp", () => {
-  const state = { accidental: "sharp" };
-  const liveRef = {
+void test("accidental hotkey cycles sharp -> flat -> both -> sharp", () => {
+  const state: DisplayPrefs = { ...DISPLAY_DEFAULTS, accidental: "sharp" };
+  const liveRef: HotkeysLiveRef = {
     current: {
       setDisplayPrefs: (updater) => updater(state),
       minDot: 8,

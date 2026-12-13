@@ -1,4 +1,4 @@
-export function formatRemainingTime(totalSeconds) {
+export function formatRemainingTime(totalSeconds: number | null | undefined) {
   const safeSeconds = Math.max(0, Number(totalSeconds) || 0);
   const minutes = Math.floor(safeSeconds / 60);
   const seconds = safeSeconds % 60;

@@ -5,42 +5,135 @@ import {
   useMemo,
   useRef,
   useState,
+  type ChangeEvent,
+  type FocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type SyntheticEvent,
 } from "react";
 import { useLatest } from "@shared/hooks/stateHooks";
 import { useClickAway, useKey } from "@shared/hooks/domHooks";
+import { isReadonlyArray } from "@shared/lib/isReadonlyArray";
 
 const OPTION_KEY_FIELDS = ["value", "id", "key"];
-const hasOwn = (obj, name) => Object.prototype.hasOwnProperty.call(obj, name);
+const hasOwn = (obj: object, name: string) =>
+  Object.prototype.hasOwnProperty.call(obj, name);
 
-function defaultGetOptionKey(option) {
+function defaultGetOptionKey(option: unknown): unknown {
   if (!option || typeof option !== "object") return option;
   const field = OPTION_KEY_FIELDS.find((name) => hasOwn(option, name));
-  return field ? option[field] : option;
+  return field ? (option as Record<string, unknown>)[field] : option;
 }
 
-export default function useCombobox({
+export interface ComboboxParams<T> {
+  id?: string;
+  selectedKey?: unknown;
+  getOptionKey?: (option: T) => unknown;
+  selectedText?: string;
+  initialInputValue?: string;
+}
+
+export interface CloseListOptions {
+  restoreInputValue?: string;
+}
+
+export interface SetOptionsConfig {
+  selected?: unknown;
+}
+
+export interface CommitSelectionOptions {
+  inputValue?: string;
+  keepOpen?: boolean;
+  optionIndex?: number;
+}
+
+export type ComboboxOptionSelectHandler<T> = (
+  option: T | undefined,
+  index: number,
+  event: ReactMouseEvent<HTMLElement>,
+) => void;
+
+export interface OptionPropsConfig<T> {
+  option?: T;
+  disabled?: boolean;
+  onSelect?: ComboboxOptionSelectHandler<T>;
+  onMouseEnter?: (event: ReactMouseEvent<HTMLElement>) => void;
+  ref?: (node: Element | null) => void;
+  "data-index"?: number;
+}
+
+export interface ComboboxOptionProps {
+  id: string;
+  role: "option";
+  tabIndex: number;
+  "aria-disabled": true | undefined;
+  className?: string;
+  onMouseDown: (event: SyntheticEvent) => void;
+  onPointerDown: (event: SyntheticEvent) => void;
+  onTouchStart: (event: SyntheticEvent) => void;
+  onMouseEnter: (event: ReactMouseEvent<HTMLElement>) => void;
+  onClick: (event: ReactMouseEvent<HTMLElement>) => void;
+  ref?: (node: Element | null) => void;
+  "data-index"?: number;
+}
+
+export type ComboboxCommitHandler<T> = (
+  option: T,
+  index: number,
+  event: KeyboardEvent,
+) => void;
+
+export interface InputPropsConfig<T> {
+  onCommit?: ComboboxCommitHandler<T> | null;
+  allowCycle?: boolean;
+  onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
+  onFocus?: (event: FocusEvent<HTMLInputElement>) => void;
+  onKeyDown?: ((event: ReactKeyboardEvent<HTMLInputElement>) => void) | null;
+}
+
+export interface ComboboxInputProps {
+  ref: (node: HTMLInputElement | null) => void;
+  className?: string;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onFocus: (event: FocusEvent<HTMLInputElement>) => void;
+  onPointerDown: () => void;
+  onTouchStart: () => void;
+  onMouseDown: () => void;
+  onKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
+}
+
+export interface ComboboxListProps {
+  id: string;
+  role: "listbox";
+  ref: (node: HTMLElement | null) => void;
+  className?: string;
+}
+
+export default function useCombobox<T>({
   id,
   selectedKey,
   getOptionKey = defaultGetOptionKey,
   selectedText = "",
   initialInputValue = "",
-} = {}) {
+}: ComboboxParams<T> = {}) {
   const fallbackId = useId();
   const inputId = id ?? `combobox-${fallbackId}`;
   const listId = `${inputId}-list`;
 
-  const rootRef = useRef(null);
-  const listRef = useRef(null);
-  const inputRef = useRef(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const optionsRef = useRef([]);
+  const optionsRef = useRef<readonly T[]>([]);
   const allowCycleRef = useRef(true);
-  const onCommitRef = useRef(null);
-  const onKeyDownPropRef = useRef(null);
+  const onCommitRef = useRef<ComboboxCommitHandler<T> | null>(null);
+  const onKeyDownPropRef = useRef<
+    ((event: ReactKeyboardEvent<HTMLInputElement>) => void) | null
+  >(null);
   const isOpenRef = useRef(false);
 
   const getOptionKeyRef = useLatest(getOptionKey);
-  const selectedKeyRef = useLatest(selectedKey ?? null);
+  const selectedKeyRef = useLatest<unknown>(selectedKey ?? null);
   const selectedTextRef = useLatest(selectedText ?? "");
 
   const [inputValue, setInputValue] = useState(
@@ -55,16 +148,16 @@ export default function useCombobox({
   }, [isOpen]);
 
   const getKey = useCallback(
-    (option) => getOptionKeyRef.current(option),
+    (option: T) => getOptionKeyRef.current(option),
     [getOptionKeyRef],
   );
 
-  const getListElement = useCallback(() => {
+  const getListElement = useCallback((): HTMLElement | null => {
     return listRef.current ?? document.getElementById(listId) ?? null;
   }, [listId]);
 
   const scrollActiveIntoView = useCallback(
-    (index) => {
+    (index: number) => {
       if (index < 0) return;
       const listEl = getListElement();
       if (!listEl) return;
@@ -84,7 +177,7 @@ export default function useCombobox({
     [getListElement, listId],
   );
 
-  const clampIndex = useCallback((index) => {
+  const clampIndex = useCallback((index: number) => {
     const total = optionsRef.current.length;
     if (!total) return -1;
     if (index < 0) return 0;
@@ -93,8 +186,11 @@ export default function useCombobox({
   }, []);
 
   const syncActiveIndex = useCallback(
-    (options = optionsRef.current, selected = selectedKeyRef.current) => {
-      const list = Array.isArray(options) ? options : [];
+    (
+      options: readonly T[] = optionsRef.current,
+      selected: unknown = selectedKeyRef.current,
+    ) => {
+      const list = isReadonlyArray<T>(options) ? options : [];
       const total = list.length;
       setActiveIndex((prev) => {
         if (!total) return -1;
@@ -112,7 +208,9 @@ export default function useCombobox({
   );
 
   const closeList = useCallback(
-    ({ restoreInputValue = selectedTextRef.current } = {}) => {
+    ({
+      restoreInputValue = selectedTextRef.current,
+    }: CloseListOptions = {}) => {
       setIsOpen(false);
       setActiveIndex(-1);
       setIsFiltering(false);
@@ -128,8 +226,11 @@ export default function useCombobox({
   }, []);
 
   const setOptions = useCallback(
-    (options, { selected: nextSelected } = {}) => {
-      const safe = Array.isArray(options) ? options : [];
+    (
+      options: readonly T[] | null | undefined,
+      { selected: nextSelected }: SetOptionsConfig = {},
+    ) => {
+      const safe = isReadonlyArray<T>(options) ? options : [];
       optionsRef.current = safe;
       if (typeof nextSelected !== "undefined") {
         selectedKeyRef.current = nextSelected ?? null;
@@ -163,7 +264,7 @@ export default function useCombobox({
   // effect above already ran, so scroll again when the list element attaches.
   const activeIndexRef = useLatest(activeIndex);
   const setListElement = useCallback(
-    (node) => {
+    (node: HTMLElement | null) => {
       listRef.current = node;
       if (node) scrollActiveIntoView(activeIndexRef.current);
     },
@@ -171,9 +272,9 @@ export default function useCombobox({
   );
 
   const handleClickAway = useCallback(
-    (event) => {
+    (event: Event) => {
       if (!isOpenRef.current) return;
-      const target = event.target;
+      const target = event.target as Node | null;
       const root = rootRef.current;
       if (root?.contains(target)) return;
       const listEl = getListElement();
@@ -208,32 +309,44 @@ export default function useCombobox({
   }, [closeList, getListElement]);
 
   const getOptionId = useCallback(
-    (index) => `${listId}-option-${index}`,
+    (index: number) => `${listId}-option-${index}`,
     [listId],
   );
 
-  const preventBlur = useCallback((event) => {
+  const preventBlur = useCallback((event: SyntheticEvent) => {
     event.preventDefault();
     event.stopPropagation();
   }, []);
 
   const getOptionProps = useCallback(
-    (index, { option, disabled, onSelect, onMouseEnter } = {}) => ({
+    (
+      index: number,
+      {
+        option,
+        disabled,
+        onSelect,
+        onMouseEnter,
+        ref,
+        "data-index": dataIndex,
+      }: OptionPropsConfig<T> = {},
+    ): ComboboxOptionProps => ({
       id: getOptionId(index),
+      ref,
+      "data-index": dataIndex,
       role: "option",
       tabIndex: -1,
       "aria-disabled": disabled ? true : undefined,
       onMouseDown: preventBlur,
       onPointerDown: preventBlur,
       onTouchStart: preventBlur,
-      onMouseEnter: (event) => {
+      onMouseEnter: (event: ReactMouseEvent<HTMLElement>) => {
         if (!disabled) {
           const clamped = clampIndex(index);
           setActiveIndex(clamped);
         }
         onMouseEnter?.(event);
       },
-      onClick: (event) => {
+      onClick: (event: ReactMouseEvent<HTMLElement>) => {
         if (disabled) return;
         onSelect?.(option, index, event);
       },
@@ -242,7 +355,11 @@ export default function useCombobox({
   );
 
   const commitSelection = useCallback(
-    ({ inputValue: nextInputValue, keepOpen = false, optionIndex } = {}) => {
+    ({
+      inputValue: nextInputValue,
+      keepOpen = false,
+      optionIndex,
+    }: CommitSelectionOptions = {}) => {
       if (typeof nextInputValue !== "undefined") {
         setInputValue(nextInputValue);
       }
@@ -258,14 +375,14 @@ export default function useCombobox({
     [clampIndex],
   );
 
-  const handleInputRef = useCallback((node) => {
+  const handleInputRef = useCallback((node: HTMLInputElement | null) => {
     inputRef.current = node ?? null;
   }, []);
 
   const shouldFilterBasedOnInput = useCallback(() => {
     const currentValue = inputRef.current?.value ?? inputValue ?? "";
-    const selectedText = selectedTextRef.current ?? "";
-    return Boolean(currentValue) && currentValue !== selectedText;
+    const committedText = selectedTextRef.current ?? "";
+    return Boolean(currentValue) && currentValue !== committedText;
   }, [inputValue, selectedTextRef]);
 
   const syncFilteringStateFromInput = useCallback(() => {
@@ -274,19 +391,26 @@ export default function useCombobox({
 
   const handleInputPress = useCallback(() => {
     syncFilteringStateFromInput();
-    const wasOpen = isOpenRef.current;
+    const wasAlreadyOpen = isOpenRef.current;
     setIsOpen(true);
-    if (!wasOpen) syncActiveIndex(optionsRef.current, selectedKeyRef.current);
+    if (!wasAlreadyOpen)
+      syncActiveIndex(optionsRef.current, selectedKeyRef.current);
   }, [syncFilteringStateFromInput, syncActiveIndex, selectedKeyRef]);
 
   const getInputProps = useCallback(
-    ({ onCommit, allowCycle = true, onChange, onFocus, onKeyDown } = {}) => {
+    ({
+      onCommit,
+      allowCycle = true,
+      onChange,
+      onFocus,
+      onKeyDown,
+    }: InputPropsConfig<T> = {}): ComboboxInputProps => {
       allowCycleRef.current = allowCycle !== false;
       onCommitRef.current = onCommit ?? null;
       onKeyDownPropRef.current = onKeyDown ?? null;
       return {
         ref: handleInputRef,
-        onChange: (event) => {
+        onChange: (event: ChangeEvent<HTMLInputElement>) => {
           setInputValue(event.target.value);
           setIsFiltering(true);
           setIsOpen(true);
@@ -295,14 +419,14 @@ export default function useCombobox({
           setActiveIndex(0);
           onChange?.(event);
         },
-        onFocus: (event) => {
+        onFocus: (event: FocusEvent<HTMLInputElement>) => {
           handleInputPress();
           onFocus?.(event);
         },
         onPointerDown: handleInputPress,
         onTouchStart: handleInputPress,
         onMouseDown: handleInputPress,
-        onKeyDown: (event) => {
+        onKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => {
           if (!event.defaultPrevented) {
             onKeyDownPropRef.current?.(event);
           }
@@ -312,7 +436,7 @@ export default function useCombobox({
     [handleInputRef, handleInputPress],
   );
 
-  const moveActiveIndex = (event, step) => {
+  const moveActiveIndex = (event: KeyboardEvent, step: number) => {
     event.preventDefault();
     setIsOpen(true);
     setActiveIndex((prev) => {
@@ -329,14 +453,14 @@ export default function useCombobox({
     });
   };
 
-  const jumpActiveIndex = (event, toEnd) => {
+  const jumpActiveIndex = (event: KeyboardEvent, toEnd: boolean) => {
     event.preventDefault();
     setIsOpen(true);
     const total = optionsRef.current.length;
     setActiveIndex(total ? (toEnd ? total - 1 : 0) : -1);
   };
 
-  const handleEnter = (event) => {
+  const handleEnter = (event: KeyboardEvent) => {
     const options = optionsRef.current;
     if (!isOpenRef.current) {
       event.preventDefault();
@@ -359,7 +483,7 @@ export default function useCombobox({
     }
   };
 
-  const handleEscape = (event) => {
+  const handleEscape = (event: KeyboardEvent) => {
     event.preventDefault();
     if (isOpenRef.current) {
       closeList();
@@ -371,7 +495,7 @@ export default function useCombobox({
 
   // Rebuilt every render (like useKey's own handler) so Enter sees the
   // current activeIndex.
-  const keyHandlers = {
+  const keyHandlers: Record<string, (event: KeyboardEvent) => void> = {
     ArrowDown: (event) => moveActiveIndex(event, 1),
     ArrowUp: (event) => moveActiveIndex(event, -1),
     Home: (event) => jumpActiveIndex(event, false),
@@ -387,7 +511,7 @@ export default function useCombobox({
   );
 
   const listProps = useMemo(
-    () => ({
+    (): ComboboxListProps => ({
       id: listId,
       role: "listbox",
       ref: setListElement,
@@ -426,3 +550,5 @@ export default function useCombobox({
     setOptions,
   };
 }
+
+export type Combobox<T> = ReturnType<typeof useCombobox<T>>;

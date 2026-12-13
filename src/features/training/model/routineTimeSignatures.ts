@@ -1,5 +1,5 @@
 // Deliberately separate from METRONOME_TIME_SIGNATURES
-// (@features/practice/model/controlModel.js), which omits odd meters like 7/4
+// (@features/practice/model/controlModel.ts), which omits odd meters like 7/4
 // that training routines need to express.
 export const ROUTINE_TIME_SIGNATURES = [
   "2/4",

@@ -1,84 +1,42 @@
-import { useEffect, useCallback, useRef } from "react";
-import { useKey } from "@shared/hooks/domHooks";
-import { useTranslation } from "react-i18next";
+import { FiAlertTriangle } from "react-icons/fi";
+import ModalFrame from "@shared/ui/ModalFrame";
+import { buttonClass } from "@shared/ui/buttonStyles";
+import { settleConfirm, useConfirmStore } from "@shared/ui/confirm";
 
-export default function ConfirmDialog({
-  title,
-  message,
-  confirmText,
-  cancelText,
-  onConfirm,
-  onCancel,
-  onDismiss,
-}) {
-  const { t } = useTranslation();
-  const skipFirstCleanupRef = useRef(true);
-  const dismissRef = useRef(onDismiss);
-
-  useEffect(() => {
-    dismissRef.current = onDismiss;
-  }, [onDismiss]);
-
-  useEffect(
-    () => () => {
-      if (skipFirstCleanupRef.current) {
-        skipFirstCleanupRef.current = false;
-        return;
-      }
-
-      if (typeof dismissRef.current === "function") {
-        dismissRef.current();
-      }
-    },
-    [],
-  );
-
-  const handleCancel = useCallback(() => {
-    onCancel?.();
-  }, [onCancel]);
-
-  const handleConfirm = useCallback(() => {
-    onConfirm?.();
-  }, [onConfirm]);
-
-  useKey((e) => e.key.toLowerCase() === "escape", handleCancel);
-
-  // No JS handling for Enter/Space: Cancel is autoFocus'd as the safe
-  // default, and a native <button> already activates (fires click) on
-  // Enter/Space when it has focus — respecting whichever button the user
-  // actually tabbed to, for free, instead of reimplementing that dispatch
-  // imperatively via document.activeElement.
+// Renders the pending confirm() request as a "dialog" modal.
+export default function ConfirmDialog() {
+  const request = useConfirmStore((state) => state.request);
+  if (!request) return null;
+  const cancel = () => settleConfirm(false);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="confirm-title"
-      className="tv-overlay"
-    >
-      <div id="confirm-title" className="tv-overlay__title">
-        {title ?? t("common.areYouSure")}
-      </div>
-
-      {message ? <div className="tv-overlay__message">{message}</div> : null}
-
-      <div className="tv-overlay__actions">
-        <button
-          type="button"
-          onClick={handleCancel}
-          autoFocus
-          className="tv-overlay__button tv-overlay__button--muted"
-        >
-          {cancelText ?? t("common.cancel")}
-        </button>
-        <button
-          type="button"
-          onClick={handleConfirm}
-          className="tv-overlay__button tv-overlay__button--accent"
-        >
-          {confirmText ?? t("common.confirm")}
-        </button>
-      </div>
-    </div>
+    <ModalFrame
+      isOpen
+      size="dialog"
+      onClose={cancel}
+      icon={<FiAlertTriangle aria-hidden="true" className="size-[18px]" />}
+      title={request.title}
+      summary={request.message}
+      footer={
+        <>
+          <button
+            type="button"
+            className={buttonClass("secondary")}
+            onClick={cancel}
+          >
+            {request.cancelText}
+          </button>
+          <button
+            type="button"
+            className={buttonClass(
+              request.tone === "danger" ? "danger" : "primary",
+            )}
+            onClick={() => settleConfirm(true)}
+          >
+            {request.confirmText}
+          </button>
+        </>
+      }
+    />
   );
 }

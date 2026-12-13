@@ -49,8 +49,8 @@ void test("serializeShareState preserves previous serializable payload shape", (
 
   const serialized = serializeShareState(rawState);
 
-  assert.deepEqual(serialized.theory.system, { systemId: "12-TET" });
-  assert.equal(serialized.instrument.presets.selectedPreset, "Drop D");
+  assert.deepEqual(serialized.theory?.system, { systemId: "12-TET" });
+  assert.equal(serialized.instrument.presets?.selectedPreset, "Drop D");
   assert.deepEqual(serialized.instrument.instrumentState.tuning, [
     { note: "E2" },
   ]);

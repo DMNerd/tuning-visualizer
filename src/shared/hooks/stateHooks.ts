@@ -1,15 +1,23 @@
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  type DependencyList,
+  type EffectCallback,
+  type RefObject,
+} from "react";
 
 // Ref that always holds the latest render's value, for stable callbacks.
-export function useLatest(value) {
+export function useLatest<T>(value: T): RefObject<T> {
   const ref = useRef(value);
   // oxlint-disable-next-line react/refs -- the point of the hook: updated during render
   ref.current = value;
   return ref;
 }
 
-export function usePrevious(value) {
-  const ref = useRef(undefined);
+export function usePrevious<T>(value: T): T | undefined {
+  const ref = useRef<T | undefined>(undefined);
   useEffect(() => {
     ref.current = value;
   });
@@ -30,7 +38,7 @@ export function useMountedState() {
 
 // useEffect that skips the mount run. The flag resets on unmount so
 // StrictMode's simulated remount also counts as a mount.
-export function useUpdateEffect(effect, deps) {
+export function useUpdateEffect(effect: EffectCallback, deps?: DependencyList) {
   const isMountRef = useRef(true);
 
   useEffect(() => {
@@ -50,17 +58,17 @@ export function useUpdateEffect(effect, deps) {
   );
 }
 
-function toggleReducer(state, next) {
+function toggleReducer(state: boolean, next?: unknown): boolean {
   return typeof next === "boolean" ? next : !state;
 }
 
 // toggle() flips; toggle(true/false) sets. Non-boolean args (events) flip.
-export function useToggle(initialValue) {
+export function useToggle(initialValue: boolean) {
   return useReducer(toggleReducer, initialValue);
 }
 
 // Runs fn once deps have been stable for ms.
-export function useDebounce(fn, ms, deps) {
+export function useDebounce(fn: () => void, ms: number, deps: DependencyList) {
   const fnRef = useLatest(fn);
 
   useEffect(() => {

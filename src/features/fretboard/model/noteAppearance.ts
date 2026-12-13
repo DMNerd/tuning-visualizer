@@ -1,4 +1,26 @@
 import { getDegreeColor } from "@shared/lib/degreeColors";
+import type { DisplayPrefs } from "@shared/config/appDefaults";
+
+export interface NoteVisibilityInput {
+  isOpen: boolean;
+  inScale: boolean;
+  inChord: boolean;
+  hasChord: boolean;
+  showOpen: boolean;
+  hideNonChord: boolean;
+  openOnlyInMode: DisplayPrefs["openOnlyInMode"];
+  showAllNotes?: boolean;
+}
+
+export interface NoteFillInput {
+  colorByDegree: boolean;
+  degree: number | null;
+  degreeCount: number;
+  isRoot: boolean;
+  isMicro: boolean;
+  isChordOutsideScale: boolean;
+  isOutsideScale?: boolean;
+}
 
 export function isNoteVisible({
   isOpen,
@@ -9,7 +31,7 @@ export function isNoteVisible({
   hideNonChord,
   openOnlyInMode,
   showAllNotes = false,
-}) {
+}: NoteVisibilityInput): boolean {
   // Open notes only ever count toward visibility when showOpen is on —
   // shared by the chord-overlay term below and the hideNonChord branch.
   const openVisible = !isOpen || showOpen;
@@ -37,7 +59,7 @@ export function resolveNoteFill({
   isMicro,
   isChordOutsideScale,
   isOutsideScale = false,
-}) {
+}: NoteFillInput): string {
   if (isChordOutsideScale) return "var(--chord-outside-fill)";
   if (isOutsideScale) return "var(--note-outside)";
   const plainFill = isMicro ? "var(--note-micro)" : "var(--note)";

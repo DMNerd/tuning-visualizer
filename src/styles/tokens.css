@@ -43,15 +43,18 @@
   --control-radius: 8px;
   --selection-bg: color-mix(in oklab, var(--root) 38%, transparent);
   --focus-ring: color-mix(in oklab, var(--root) 55%, transparent);
+  /* text on a solid root fill, same in both themes */
+  --on-root: #14100a;
 }
 
-:root:not([data-theme]),
+/* main.tsx sets data-theme before the first render; until then the canvas
+   just follows the OS colour scheme. */
 :root[data-theme="light"] {
   color-scheme: light;
 
   /* colors */
   --fg: #1b1f23;
-  --muted: #6b7280;
+  --muted: #5f6672;
   --line: #d8dbe0;
   --bg: #f7f8fa;
   --accent: #ffb400;
@@ -81,6 +84,36 @@
   --card-bg: color-mix(in oklab, var(--panel) 95%, var(--fg) 5%);
   --card-border: color-mix(in oklab, var(--line) 92%, var(--fg) 8%);
   --card-shadow: 0 1px 1px rgba(0, 0, 0, 0.04), 0 2px 6px rgba(0, 0, 0, 0.04);
+
+  /* accent-coloured text, destructive actions */
+  --accent-text: #a34400;
+  --danger: #c62f35;
+  --success: #1d7445;
+  --line-soft: #e3e6ea;
+  --control-line: #d3d7dd;
+  --input-line: #c4c9d0;
+  --raised: #eef0f3;
+  --accent-tint: color-mix(in oklab, var(--root) 12%, var(--panel));
+  --accent-tint-line: color-mix(in oklab, var(--root) 40%, var(--panel));
+  --success-text: #1d7445;
+  --fg-soft: #4b5260;
+  --danger-fill: #d93d42;
+  --danger-line: color-mix(in oklab, var(--danger) 40%, var(--panel));
+  --danger-tint: color-mix(in oklab, var(--danger) 6%, var(--panel));
+  --warn-tint: color-mix(in oklab, var(--root) 14%, var(--panel));
+  --warn-text: #b54708;
+  --note-text: var(--accent-text);
+  --faint: #737985;
+  --dim: #b4bac2;
+  --chip: #eceef1;
+  /* workspace modals: side column, code view, selected card */
+  --aside: #f9fafb;
+  --code-bg: #f4f5f7;
+  --code-fg: #24292f;
+  --card-selected: color-mix(in oklab, var(--root) 7%, var(--panel));
+  --accent-soft: #8a6420;
+  --success-tint: color-mix(in oklab, var(--success) 14%, var(--panel));
+  --block-violet: #a58bff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -91,63 +124,64 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-}
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]),
-  :root[data-theme="dark"] {
-    --fg: #e5e7eb;
-    --muted: #9ca3af;
-    --line: #3a3f46;
-    --bg: #101214;
-    --panel: #15171a;
-    --board: #1a1d21;
-    --fret: #5b626a;
-    --fret-micro: #7c8a97;
-    --fret-dotted: color-mix(in oklab, var(--fret) 55%, var(--fg) 45%);
+  --fg: #e5e7eb;
+  --muted: #9ca3af;
+  --line: #3a3f46;
+  --bg: #101214;
+  --panel: #15171a;
+  --board: #1a1d21;
+  --fret: #5b626a;
+  --fret-micro: #7c8a97;
+  --fret-dotted: color-mix(in oklab, var(--fret) 55%, var(--fg) 45%);
 
-    --accent: #ffc24b;
-    --root: #ff7a3d;
+  --accent: #ffc24b;
+  --root: #ff7a3d;
 
-    --nut: #dcdcdc;
-    --note: var(--accent);
-    --note-micro: #89c2ff;
-    --chord-outside-fill: color-mix(
-      in oklab,
-      var(--note-micro) 45%,
-      var(--panel) 55%
-    );
-    --chord-outside-stroke: color-mix(
-      in oklab,
-      var(--fg) 48%,
-      var(--panel) 52%
-    );
-    --note-outside: color-mix(in oklab, var(--fg) 40%, var(--panel) 60%);
-    --fretboard-string: #8b929a;
-    --fretboard-inlay: #3b4149;
-    --fretboard-note-fill: #0b0b0b;
-    --fretboard-nut-stroke: #000000;
+  --nut: #dcdcdc;
+  --note: var(--accent);
+  --note-micro: #89c2ff;
+  --chord-outside-fill: color-mix(
+    in oklab,
+    var(--note-micro) 45%,
+    var(--panel) 55%
+  );
+  --chord-outside-stroke: color-mix(in oklab, var(--fg) 48%, var(--panel) 52%);
+  --note-outside: color-mix(in oklab, var(--fg) 40%, var(--panel) 60%);
+  --fretboard-string: #8b929a;
+  --fretboard-inlay: #3b4149;
+  --fretboard-note-fill: #0b0b0b;
+  --fretboard-nut-stroke: #000000;
 
-    --card-bg: color-mix(in oklab, var(--panel) 94%, var(--fg) 6%);
-    --card-border: color-mix(in oklab, var(--line) 86%, var(--fg) 14%);
-    --card-shadow: 0 1px 1px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.28);
-  }
-}
+  --card-bg: color-mix(in oklab, var(--panel) 94%, var(--fg) 6%);
+  --card-border: color-mix(in oklab, var(--line) 86%, var(--fg) 14%);
+  --card-shadow: 0 1px 1px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.28);
 
-:root[data-theme="dark"] .tv-modal__editor {
-  --jer-select-border: color-mix(in oklab, var(--line) 70%, transparent);
-  --jer-select-focus: color-mix(in oklab, var(--accent) 55%, var(--fg) 45%);
-  --jer-select-arrow: color-mix(in oklab, var(--fg) 85%, var(--accent) 15%);
-  --jer-select-bg: color-mix(in oklab, var(--panel) 85%, var(--bg) 15%);
-  --jer-form-border: 1px solid color-mix(in oklab, var(--line) 75%, transparent);
-  --jer-form-border-focus: 1px solid
-    color-mix(in oklab, var(--accent) 60%, var(--fg) 40%);
-  --jer-icon-copy-color: color-mix(in oklab, var(--accent) 45%, var(--fg) 55%);
-  --jer-highlight-color: color-mix(in oklab, var(--accent) 30%, transparent);
-  --jer-input-color: var(--fg);
-}
-
-:root[data-theme="dark"] .tv-modal__editor .jer-drag-n-drop-padding {
-  border-color: color-mix(in oklab, var(--accent) 50%, var(--line) 50%);
-  background: color-mix(in oklab, var(--accent) 18%, transparent);
+  --accent-text: var(--root);
+  --danger: #ff8a8e;
+  --success: #3dd68c;
+  --line-soft: #2a2e34;
+  --control-line: #2f343b;
+  --input-line: #3a3f46;
+  --raised: #1b1e22;
+  --accent-tint: #2a2016;
+  --accent-tint-line: #4a3a26;
+  --success-text: #b5f0c8;
+  --fg-soft: #b8bec7;
+  --danger-fill: #e5484d;
+  --danger-line: #5a2a2c;
+  --danger-tint: #1a1314;
+  --warn-tint: #3a1d14;
+  --warn-text: #ff9a6b;
+  --note-text: var(--accent);
+  --faint: #6b7280;
+  --dim: #4b525b;
+  --chip: #22262b;
+  --aside: #131518;
+  --code-bg: #0f1113;
+  --code-fg: #c9d1d9;
+  --card-selected: #1f1a15;
+  --accent-soft: #c9a86a;
+  --success-tint: #163a28;
+  --block-violet: #b9a3ff;
 }

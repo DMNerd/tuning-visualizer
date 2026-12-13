@@ -1,6 +1,6 @@
 /**
  * Applies a tuning system + string count + resolved tuning array, in the
- * order that avoids a real race in `useMergedPresets.js`: switching
+ * order that avoids a real race in `useMergedPresets.ts`: switching
  * `systemId` there triggers an effect that re-queues the *default* preset
  * for the new system, which can clobber an explicit preset selection made
  * too early. Setting the tuning array directly (not via `setPreset`) sidesteps
@@ -29,11 +29,11 @@ export function applyResolvedTuning({
 }: {
   setSystemId?: (systemId: string) => void;
   setStrings?: (strings: number) => void;
-  setTuning?: (tuning: unknown[]) => void;
-  setTuningAtomic?: (tuning: unknown[]) => void;
+  setTuning?: (tuning: string[]) => void;
+  setTuningAtomic?: (tuning: string[]) => void;
   systemId: string;
   strings: number;
-  tuning?: unknown[] | null;
+  tuning?: readonly string[] | null;
 }): void {
   setSystemId?.(systemId);
   setStrings?.(strings);

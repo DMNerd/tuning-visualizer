@@ -3,14 +3,27 @@ import {
   NOTE_FONT_MAX,
   SPLIT_NOTE_FONT_MIN,
 } from "@features/fretboard/model/labelFit";
+import type { RenderedNote } from "@features/fretboard/model/boardLayout";
+
+type SplitRegion = [
+  name: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  fill: string,
+];
 
 const CHORD_ROOT_STROKE_WIDTH = 2.4;
 const CHORD_NOTE_STROKE_WIDTH = 1.8;
 
-const deriveLowerFill = (baseFill) =>
+const deriveLowerFill = (baseFill: string) =>
   `color-mix(in oklab, ${baseFill} 58%, var(--bg))`;
 
-function resolveChordStroke(n) {
+function resolveChordStroke(n: RenderedNote): {
+  stroke: string;
+  strokeWidth: number;
+} {
   if (!n.inChord) return { stroke: "none", strokeWidth: 0 };
   const stroke = n.isChordOutsideScale
     ? "var(--chord-outside-stroke)"
@@ -26,7 +39,7 @@ function resolveChordStroke(n) {
 
 // Clip regions for a split note: enharmonic + shape → four quadrants,
 // shape only → left/right halves, enharmonic only → top/bottom halves.
-function buildSplitRegions(n) {
+function buildSplitRegions(n: RenderedNote): SplitRegion[] {
   const { cx, cy, r } = n;
   const left = cx - r;
   const top = cy - r;
@@ -57,7 +70,7 @@ function buildSplitRegions(n) {
   ];
 }
 
-export function NoteCircle({ note: n }) {
+export function NoteCircle({ note: n }: { note: RenderedNote }) {
   const { stroke, strokeWidth } = resolveChordStroke(n);
 
   if (!n.splitEnharmonic && !n.splitByShape) {
@@ -116,7 +129,7 @@ export function NoteCircle({ note: n }) {
   );
 }
 
-export function NoteLabel({ note: n, x }) {
+export function NoteLabel({ note: n, x }: { note: RenderedNote; x: number }) {
   if (!n.renderedLabel && !n.renderedLabelLines) return null;
   const className = clsx("tv-fretboard__note", {
     "tv-fretboard__note--root": n.isRoot,
@@ -137,14 +150,16 @@ export function NoteLabel({ note: n, x }) {
     );
   }
 
-  const [upper = "", lower = ""] = n.renderedLabelLines;
+  const [upper, lower] = n.renderedLabelLines;
   const fontSize = n.noteFontSize ?? SPLIT_NOTE_FONT_MIN;
   return (
     <g>
-      {[
-        ["upper", upper, n.cy - fontSize * 0.15],
-        ["lower", lower, n.cy + fontSize * 0.9],
-      ].map(([line, text, y]) => (
+      {(
+        [
+          ["upper", upper, n.cy - fontSize * 0.15],
+          ["lower", lower, n.cy + fontSize * 0.9],
+        ] as const
+      ).map(([line, text, y]) => (
         <text
           key={line}
           data-note-pc={n.pc}

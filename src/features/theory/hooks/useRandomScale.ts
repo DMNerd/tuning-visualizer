@@ -1,15 +1,51 @@
 import { useCallback } from "react";
 import i18n from "@shared/i18n";
-import { pickRandomScale } from "@shared/lib/random";
+import {
+  pickRandomScale,
+  type PickRandomScaleArgs,
+  type PickRandomScaleResult,
+} from "@shared/lib/random";
 import { useThrottledTrigger } from "@shared/hooks/useThrottledTrigger";
 
 export const RANDOMIZE_MODES = {
   Both: "both",
   ScaleOnly: "scale",
   KeyOnly: "key",
-};
+} as const;
 
-export function applyRandomizedScale({ result, mode, setRoot, setScale }) {
+export type RandomizeMode =
+  (typeof RANDOMIZE_MODES)[keyof typeof RANDOMIZE_MODES];
+
+type RandomizedScale = PickRandomScaleResult | null | undefined;
+
+export interface ApplyRandomizedScaleArgs {
+  result: RandomizedScale;
+  mode: RandomizeMode;
+  setRoot: (root: string) => void;
+  setScale: (scale: string) => void;
+}
+
+export interface RandomScaleOptions extends PickRandomScaleArgs {
+  setRoot: (root: string) => void;
+  setScale: (scale: string) => void;
+  mode?: RandomizeMode;
+  throttleMs?: number;
+}
+
+export interface RandomScaleControls {
+  randomizeNow: () => void;
+  randomizeFromHotkey: () => void;
+  runNow: () => void;
+  pickRandomizedScale: () => PickRandomScaleResult | null;
+  applyPickedScale: (result: RandomizedScale) => void;
+}
+
+export function applyRandomizedScale({
+  result,
+  mode,
+  setRoot,
+  setScale,
+}: ApplyRandomizedScaleArgs) {
   if (!result) return;
 
   const { root: nextRoot, scale: nextScale } = result;
@@ -28,7 +64,13 @@ export function applyRandomizedScale({ result, mode, setRoot, setScale }) {
   setScale(nextScale);
 }
 
-export function formatRandomizedScaleAnnouncement({ result, mode }) {
+export function formatRandomizedScaleAnnouncement({
+  result,
+  mode,
+}: {
+  result: RandomizedScale;
+  mode: RandomizeMode;
+}): string {
   if (!result) return "";
 
   if (mode === RANDOMIZE_MODES.KeyOnly) {
@@ -52,13 +94,13 @@ export function useRandomScale({
   setScale,
   mode = RANDOMIZE_MODES.Both,
   throttleMs = 150,
-}) {
+}: RandomScaleOptions): RandomScaleControls {
   const pickRandomizedScale = useCallback(() => {
     return pickRandomScale({ sysNames, scaleOptions });
   }, [sysNames, scaleOptions]);
 
   const applyPickedScale = useCallback(
-    (result) => {
+    (result: RandomizedScale) => {
       applyRandomizedScale({ result, mode, setRoot, setScale });
     },
     [mode, setRoot, setScale],

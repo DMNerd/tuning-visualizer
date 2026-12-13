@@ -1,9 +1,21 @@
-import { serializeShareState } from "@features/share/model/shareState";
+import {
+  serializeShareState,
+  type RawShareState,
+} from "@features/share/model/shareState";
 import {
   buildSharePayload,
   serializeSharePayload,
 } from "@features/share/model/shareCodec";
-import { evaluateShareUrlSize } from "@features/share/model/shareLimits";
+import {
+  evaluateShareUrlSize,
+  type ShareUrlSizeEvaluation,
+} from "@features/share/model/shareLimits";
+
+export interface ShareModel {
+  canonicalUrl: string;
+  presentableUrl: string;
+  sizeEvaluation: ShareUrlSizeEvaluation;
+}
 
 export function buildShareConfigModalModel({
   isOpen,
@@ -11,9 +23,9 @@ export function buildShareConfigModalModel({
   locationLike,
 }: {
   isOpen: boolean;
-  appShareState: unknown;
+  appShareState: RawShareState | null | undefined;
   locationLike?: { origin: string; pathname: string } | null;
-}) {
+}): ShareModel | null {
   if (!isOpen) return null;
   if (!locationLike) {
     return {

@@ -2,13 +2,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useShallow } from "zustand/react/shallow";
 import i18n from "@shared/i18n";
+import type { MetronomePrefs } from "@shared/config/appDefaults";
+import type { PickRandomScaleResult } from "@shared/lib/random";
 
-import { usePracticeActions } from "@features/practice/hooks/usePracticeActions";
-import { useMetronomePlayback } from "@features/practice/hooks/useMetronomeEngine";
+import {
+  usePracticeActions,
+  type PracticeActions,
+} from "@features/practice/hooks/usePracticeActions";
+import {
+  useMetronomePlayback,
+  type MetronomeBeatEvent,
+  type MetronomePlayback,
+} from "@features/practice/hooks/useMetronomeEngine";
 import {
   useRandomScale,
   formatRandomizedScaleAnnouncement,
 } from "@features/theory";
+import type { RandomScaleOptions } from "@features/theory/hooks/useRandomScale";
 import {
   useRoutinePlaybackStore,
   selectIsRoutinePlaying,
@@ -21,13 +31,64 @@ import {
   selectMetronomeSetPrefs,
   selectMetronomeSetRandomizeMode,
   selectMetronomeSetters,
+  type MetronomeSetters,
+  type RandomizeMode,
 } from "@features/practice/store/useMetronomePrefsStore";
 import { useMetronomeEngineStore } from "@features/practice/store/useMetronomeEngineStore";
+
+export interface PracticeRandomizeConfig extends Omit<
+  RandomScaleOptions,
+  "mode" | "throttleMs"
+> {
+  selectedRoot?: string | null;
+  selectedScale?: string | null;
+}
+
+export interface UsePracticePanelStateParams {
+  metronomeDefaults: MetronomePrefs;
+  randomizeConfig: PracticeRandomizeConfig;
+}
+
+export interface PracticeRandomize {
+  randomizeMode: RandomizeMode;
+  setRandomizeMode: (randomizeMode: unknown) => void;
+  randomizeNow: () => void;
+  randomizeFromHotkey: () => void;
+}
+
+export interface PracticeMetronome {
+  prefs: MetronomePrefs;
+  setters: MetronomeSetters;
+  engine: MetronomePlayback;
+  safeBarsPerScale: number;
+  safePracticeDurationMinutes: number;
+  barsRemaining: number;
+  secondsRemaining: number;
+  isRoutinePlaying: boolean;
+  stopMetronomeOrRoutine: () => void;
+}
+
+export interface PracticeReset {
+  resetMetronomePrefs: () => void;
+  resetPracticeCounters: () => void;
+}
+
+export interface PracticePanelState {
+  metronome: PracticeMetronome;
+  randomize: PracticeRandomize;
+  reset: PracticeReset;
+  practiceActions: PracticeActions;
+}
+
+type PracticeSelection = {
+  root: string | null | undefined;
+  scale: string | null | undefined;
+};
 
 export default function usePracticePanelState({
   metronomeDefaults,
   randomizeConfig,
-}) {
+}: UsePracticePanelStateParams): PracticePanelState {
   const { selectedRoot, selectedScale } = randomizeConfig;
   const {
     metronomePrefs,
@@ -93,9 +154,9 @@ export default function usePracticePanelState({
   );
   const barsRemainingRef = useRef(safeBarsPerScale);
   const secondsRemainingRef = useRef(sessionDurationSeconds);
-  const practiceSessionEndTimeRef = useRef(null);
-  const pendingRandomizedScaleRef = useRef(null);
-  const practiceStartSelectionRef = useRef(null);
+  const practiceSessionEndTimeRef = useRef<number | null>(null);
+  const pendingRandomizedScaleRef = useRef<PickRandomScaleResult | null>(null);
+  const practiceStartSelectionRef = useRef<PracticeSelection | null>(null);
   const randomizedDuringPracticeRef = useRef(false);
   const isPlayingRef = useRef(false);
   const isRoutineSessionRef = useRef(false);
@@ -140,7 +201,7 @@ export default function usePracticePanelState({
   }, [markRandomizedDuringPractice, randomizeNow]);
 
   const applyPickedScaleForPractice = useCallback(
-    (result) => {
+    (result: PickRandomScaleResult) => {
       markRandomizedDuringPractice();
       applyPickedScale?.(result);
     },
@@ -148,7 +209,7 @@ export default function usePracticePanelState({
   );
 
   const handleMetronomeBeat = useCallback(
-    ({ beat }) => {
+    ({ beat }: MetronomeBeatEvent) => {
       if (beat !== 1 || !autoAdvanceEnabled) return;
 
       const nextBarsRemaining = Math.max(0, barsRemainingRef.current - 1);

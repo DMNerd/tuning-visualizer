@@ -2,14 +2,26 @@ import { useCallback, useState } from "react";
 import {
   createEmptyRoutine,
   createEmptyScaleBlock,
+  type Routine,
+  type RoutineScaleBlock,
+  type RoutineStartBlock,
 } from "@features/training/model/routine";
 
-function touch(patch) {
+export type RoutineDraftPatch = Partial<Omit<Routine, "id" | "createdAt">>;
+export type RoutineStartBlockDefaults = Partial<
+  Pick<RoutineStartBlock, "systemId" | "strings" | "presetName">
+>;
+export type ScaleBlockMoveDirection = "up" | "down";
+
+function touch(patch: RoutineDraftPatch) {
   return { ...patch, updatedAt: Date.now() };
 }
 
-export function useRoutineDraft(initialRoutine, liveStartBlockDefaults) {
-  const [draft, setDraft] = useState(
+export function useRoutineDraft(
+  initialRoutine?: Routine | null,
+  liveStartBlockDefaults?: RoutineStartBlockDefaults | null,
+) {
+  const [draft, setDraft] = useState<Routine>(
     () =>
       initialRoutine ??
       createEmptyRoutine(
@@ -21,28 +33,34 @@ export function useRoutineDraft(initialRoutine, liveStartBlockDefaults) {
 
   // patchFn receives the current draft and returns either a partial patch to
   // merge (with updatedAt bumped) or a falsy value to signal "no change".
-  const patchDraft = useCallback((patchFn) => {
-    setDraft((d) => {
-      const patch = patchFn(d);
-      return patch ? { ...d, ...touch(patch) } : d;
-    });
-  }, []);
+  const patchDraft = useCallback(
+    (patchFn: (draft: Routine) => RoutineDraftPatch | null) => {
+      setDraft((d) => {
+        const patch = patchFn(d);
+        return patch ? { ...d, ...touch(patch) } : d;
+      });
+    },
+    [],
+  );
 
-  const loadDraft = useCallback((routine) => {
+  const loadDraft = useCallback((routine?: Routine | null) => {
     setDraft(routine ?? createEmptyRoutine());
   }, []);
 
-  const resetDraft = useCallback((systemId, strings, presetName) => {
-    setDraft(createEmptyRoutine(systemId, strings, presetName));
-  }, []);
+  const resetDraft = useCallback(
+    (systemId?: string, strings?: number, presetName?: string) => {
+      setDraft(createEmptyRoutine(systemId, strings, presetName));
+    },
+    [],
+  );
 
   const renameDraft = useCallback(
-    (name) => patchDraft(() => ({ name })),
+    (name: string) => patchDraft(() => ({ name })),
     [patchDraft],
   );
 
   const setStartBlock = useCallback(
-    (patch) =>
+    (patch: Partial<RoutineStartBlock>) =>
       patchDraft((d) => ({ startBlock: { ...d.startBlock, ...patch } })),
     [patchDraft],
   );
@@ -53,7 +71,7 @@ export function useRoutineDraft(initialRoutine, liveStartBlockDefaults) {
   );
 
   const updateScaleBlock = useCallback(
-    (id, patch) =>
+    (id: string, patch: Partial<Omit<RoutineScaleBlock, "id">>) =>
       patchDraft((d) => ({
         steps: d.steps.map((step) =>
           step.id === id ? { ...step, ...patch } : step,
@@ -63,13 +81,13 @@ export function useRoutineDraft(initialRoutine, liveStartBlockDefaults) {
   );
 
   const removeScaleBlock = useCallback(
-    (id) =>
+    (id: string) =>
       patchDraft((d) => ({ steps: d.steps.filter((step) => step.id !== id) })),
     [patchDraft],
   );
 
   const moveScaleBlock = useCallback(
-    (id, direction) =>
+    (id: string, direction: ScaleBlockMoveDirection) =>
       patchDraft((d) => {
         const index = d.steps.findIndex((step) => step.id === id);
         const targetIndex = direction === "up" ? index - 1 : index + 1;
@@ -78,6 +96,21 @@ export function useRoutineDraft(initialRoutine, liveStartBlockDefaults) {
         }
         const steps = [...d.steps];
         [steps[index], steps[targetIndex]] = [steps[targetIndex], steps[index]];
+        return { steps };
+      }),
+    [patchDraft],
+  );
+
+  // Drag and drop: move a block straight to another position.
+  const moveScaleBlockTo = useCallback(
+    (id: string, targetIndex: number) =>
+      patchDraft((d) => {
+        const index = d.steps.findIndex((step) => step.id === id);
+        if (index < 0 || index === targetIndex) return null;
+        if (targetIndex < 0 || targetIndex >= d.steps.length) return null;
+        const steps = [...d.steps];
+        const [moved] = steps.splice(index, 1);
+        steps.splice(targetIndex, 0, moved);
         return { steps };
       }),
     [patchDraft],
@@ -93,5 +126,6 @@ export function useRoutineDraft(initialRoutine, liveStartBlockDefaults) {
     updateScaleBlock,
     removeScaleBlock,
     moveScaleBlock,
+    moveScaleBlockTo,
   };
 }

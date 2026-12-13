@@ -7,7 +7,7 @@ import {
   togglePackSpelling,
 } from "@features/export/model/tuningPackNormalization";
 
-test("ensurePack preserves a valid top-level spelling field", () => {
+void test("ensurePack preserves a valid top-level spelling field", () => {
   const result = ensurePack({
     name: "DE pack",
     spelling: "german",
@@ -19,7 +19,7 @@ test("ensurePack preserves a valid top-level spelling field", () => {
   assert.equal(result.spelling, "german");
 });
 
-test("ensurePack omits empty/invalid spelling field", () => {
+void test("ensurePack omits empty/invalid spelling field", () => {
   const emptySpelling = ensurePack({
     name: "Pack",
     spelling: "   ",
@@ -29,7 +29,7 @@ test("ensurePack omits empty/invalid spelling field", () => {
   assert.equal("spelling" in emptySpelling, false);
 });
 
-test("buildTemplatePack keeps spelling while normalizing template data", () => {
+void test("buildTemplatePack keeps spelling while normalizing template data", () => {
   const result = buildTemplatePack({
     name: "Template source",
     spelling: "czech",
@@ -46,7 +46,7 @@ test("buildTemplatePack keeps spelling while normalizing template data", () => {
   assert.equal(result.spelling, "czech");
 });
 
-test("ensurePack trims spelling hint but preserves marker text exactly", () => {
+void test("ensurePack trims spelling hint but preserves marker text exactly", () => {
   const result = ensurePack({
     name: "Pack",
     spelling: "  de-h/b  ",
@@ -57,7 +57,7 @@ test("ensurePack trims spelling hint but preserves marker text exactly", () => {
   assert.equal(result.spelling, "de-h/b");
 });
 
-test("buildNoteOptionsForPack renders German note options when spelling is german", () => {
+void test("buildNoteOptionsForPack renders German note options when spelling is german", () => {
   const germanOptions = buildNoteOptionsForPack({
     name: "German options",
     spelling: "german",
@@ -82,7 +82,7 @@ test("buildNoteOptionsForPack renders German note options when spelling is germa
   assert.equal(englishOptions.includes("C#"), true);
 });
 
-test("togglePackSpelling quickly adds and removes spelling hint", () => {
+void test("togglePackSpelling quickly adds and removes spelling hint", () => {
   const basePack = {
     name: "Quick toggle",
     system: { edo: 12 },

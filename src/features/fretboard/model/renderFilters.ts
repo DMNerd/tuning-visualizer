@@ -1,11 +1,13 @@
-export function normalizeHiddenFrets(hiddenFrets) {
+import { isReadonlyArray } from "@shared/lib/isReadonlyArray";
+
+export function normalizeHiddenFrets(hiddenFrets: unknown): Set<number> {
   if (!Array.isArray(hiddenFrets) || hiddenFrets.length === 0) {
-    return new Set();
+    return new Set<number>();
   }
 
   return new Set(
     hiddenFrets.filter(
-      (fret) =>
+      (fret: unknown): fret is number =>
         typeof fret === "number" &&
         fret >= 0 &&
         Number.isInteger(fret) &&
@@ -14,20 +16,29 @@ export function normalizeHiddenFrets(hiddenFrets) {
   );
 }
 
-export function isHiddenFret(hiddenFretSet, fretIndex) {
+export function isHiddenFret(
+  hiddenFretSet: ReadonlySet<number>,
+  fretIndex: number,
+): boolean {
   // Open fret (0) remains visible by default and is only hidden when
   // explicitly included in `meta.board.hiddenFrets`.
   return hiddenFretSet.has(fretIndex);
 }
 
-export function buildRenderedFretIndices(maxFret, hiddenFretSet) {
+export function buildRenderedFretIndices(
+  maxFret: number,
+  hiddenFretSet: ReadonlySet<number>,
+): number[] {
   return Array.from({ length: maxFret + 1 }, (_, fret) => fret).filter(
     (fret) => !isHiddenFret(hiddenFretSet, fret),
   );
 }
 
-export function resolveVisibleCapoFret(capoFret, visibleFrets) {
-  if (!Array.isArray(visibleFrets) || visibleFrets.length === 0) {
+export function resolveVisibleCapoFret(
+  capoFret: number | null | undefined,
+  visibleFrets: readonly number[] | null | undefined,
+): number {
+  if (!isReadonlyArray<number>(visibleFrets) || visibleFrets.length === 0) {
     return 0;
   }
 
@@ -58,7 +69,11 @@ export function resolveVisibleCapoFret(capoFret, visibleFrets) {
   return best;
 }
 
-export function reconcileCapoState(capoFret, safeCapoFret, onSetCapo) {
+export function reconcileCapoState(
+  capoFret: number | null | undefined,
+  safeCapoFret: number,
+  onSetCapo: ((fret: number) => void) | null | undefined,
+): boolean {
   const isNumericCapo =
     typeof capoFret === "number" && Number.isFinite(capoFret);
   if (!isNumericCapo || capoFret === safeCapoFret) {

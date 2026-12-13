@@ -1,5 +1,22 @@
 import clsx from "clsx";
-import { useNumberField } from "@shared/hooks/useNumberField";
+import {
+  useNumberField,
+  type NumberFieldParams,
+} from "@shared/hooks/useNumberField";
+import {
+  inspectorControlClass,
+  inspectorHelpClass,
+  inspectorLabelClass,
+} from "@shared/ui/inspectorStyles";
+
+export interface NumberFieldProps extends NumberFieldParams {
+  id: string;
+  label?: string;
+  disabled?: boolean;
+  step?: number;
+  className?: string;
+  hideLabel?: boolean;
+}
 
 function NumberField({
   id,
@@ -12,15 +29,15 @@ function NumberField({
   step = 1,
   className,
   hideLabel = false,
-}) {
+}: NumberFieldProps) {
   const { text, error, onChange, onBlur, onKeyDown, placeholder, helpText } =
     useNumberField({ value, min, max, onSubmit });
   const helpId = `${id}-help`;
 
   return (
-    <div className={clsx("tv-field", className)}>
+    <div className={clsx("flex min-w-0 flex-col gap-2", className)}>
       {!hideLabel ? (
-        <label className="tv-field__label" htmlFor={id}>
+        <label className={inspectorLabelClass} htmlFor={id}>
           {label}
         </label>
       ) : null}
@@ -40,12 +57,11 @@ function NumberField({
         aria-label={hideLabel ? label : undefined}
         placeholder={placeholder}
         disabled={disabled}
+        className={clsx(inspectorControlClass, "font-mono")}
       />
       <small
         id={helpId}
-        className={clsx("tv-field__help", {
-          "tv-field__help--error": error,
-        })}
+        className={clsx(inspectorHelpClass, error && "text-danger")}
       >
         {helpText}
       </small>

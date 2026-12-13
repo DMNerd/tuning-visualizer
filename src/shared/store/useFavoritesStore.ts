@@ -7,17 +7,28 @@ import { migrateScaleFavoriteKey } from "@domain/theory/scales";
 import { STORAGE_KEYS } from "@shared/lib/storage/storageKeys";
 import { createGlobalStorage } from "@shared/lib/storage/scopedStorage";
 
-const EMPTY = [];
+export type FavoriteScope = "preset" | "scale" | "chord" | (string & {});
+export type FavoritesByScope = Record<string, string[]>;
 
-function sanitizeFavorites(value) {
+export interface FavoritesState {
+  favorites: FavoritesByScope;
+  toggleFavorite: (scope: string, key: string) => void;
+  resetFavorites: () => void;
+}
+
+const EMPTY: string[] = [];
+
+function sanitizeFavorites(value: unknown): FavoritesByScope {
   if (!value || typeof value !== "object") return {};
   return Object.fromEntries(
     Object.entries(value)
-      .filter(([, keys]) => Array.isArray(keys))
+      .filter((entry): entry is [string, unknown[]] => Array.isArray(entry[1]))
       .map(([scope, keys]) => {
-        const valid = keys.filter((key) => typeof key === "string");
+        const valid = keys.filter(
+          (key): key is string => typeof key === "string",
+        );
         // scale labels and chord types saved by older versions
-        const migrate =
+        const migrate: ((key: string) => string) | null =
           scope === "scale"
             ? migrateScaleFavoriteKey
             : scope === "chord"
@@ -31,7 +42,7 @@ function sanitizeFavorites(value) {
 // Starred dropdown options, as option keys per picker scope ("preset",
 // "scale", "chord"). Global (unscoped) storage like routines and custom
 // tunings — favourites are curated user data that should match in every tab.
-export const useFavoritesStore = create(
+export const useFavoritesStore = create<FavoritesState>()(
   persist(
     immer((set) => ({
       favorites: {},
@@ -54,12 +65,35 @@ export const useFavoritesStore = create(
       partialize: (state) => ({ favorites: state.favorites }),
       merge: (persisted, current) => ({
         ...current,
-        favorites: sanitizeFavorites(persisted?.favorites),
+        favorites: sanitizeFavorites(
+          persisted && typeof persisted === "object"
+            ? (persisted as { favorites?: unknown }).favorites
+            : undefined,
+        ),
       }),
     },
   ),
 );
 
-export const selectFavoriteKeys = (scope) => (state) =>
-  state.favorites[scope] ?? EMPTY;
-export const selectToggleFavorite = (state) => state.toggleFavorite;
+export const selectFavoriteKeys =
+  (scope: FavoriteScope) =>
+  (state: FavoritesState): string[] =>
+    state.favorites[scope] ?? EMPTY;
+export const selectToggleFavorite = (state: FavoritesState) =>
+  state.toggleFavorite;
+
+// Undo of a removal: puts the scope's list back as it was if nothing changed
+// it since, otherwise re-adds the key at the end.
+export function restoreFavorite(
+  scope: string,
+  key: string,
+  before: readonly string[],
+  after: readonly string[] | undefined,
+) {
+  useFavoritesStore.setState((state) => {
+    const current = state.favorites[scope];
+    if (current === after) state.favorites[scope] = [...before];
+    else if (!current?.includes(key))
+      state.favorites[scope] = [...(current ?? []), key];
+  });
+}

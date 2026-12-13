@@ -121,13 +121,14 @@ void test("evaluateUrlShareNoticeState distinguishes valid/invalid/none", () => 
 });
 
 void test("clearUrlSearchParams strips query string via history.replaceState", () => {
-  const originalWindow = globalThis.window;
-  const replaceCalls = [];
-  globalThis.window = {
+  const globalScope = globalThis as { window?: unknown };
+  const originalWindow = globalScope.window;
+  const replaceCalls: Parameters<History["replaceState"]>[] = [];
+  globalScope.window = {
     location: { href: "https://example.test/app?sys=24-TET&str=7#board" },
     history: {
       state: { test: true },
-      replaceState: (...args) => {
+      replaceState: (...args: Parameters<History["replaceState"]>) => {
         replaceCalls.push(args);
       },
     },
@@ -139,9 +140,9 @@ void test("clearUrlSearchParams strips query string via history.replaceState", (
     assert.equal(replaceCalls[0][2], "https://example.test/app#board");
   } finally {
     if (typeof originalWindow === "undefined") {
-      delete globalThis.window;
+      delete globalScope.window;
     } else {
-      globalThis.window = originalWindow;
+      globalScope.window = originalWindow;
     }
   }
 });

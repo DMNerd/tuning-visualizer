@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { usePrevious } from "@shared/hooks/stateHooks";
+import { isReadonlyArray } from "@shared/lib/isReadonlyArray";
 import { useShallow } from "zustand/react/shallow";
 import { useTuningWasSetAtomically } from "@features/instrument/hooks/useTuningAtomicEpoch";
 import { useDrawFrets } from "@features/instrument/hooks/useDrawFrets";
 import { useCapo } from "@features/instrument/hooks/useCapo";
 import { useStringsChange } from "@features/instrument/hooks/useStringsChange";
 import { usePresetBuilder } from "@features/instrument/hooks/usePresetBuilder";
+import type { BoardMeta, StringMeta } from "@domain/meta/meta";
+import type { PresetsBySystem } from "@features/instrument/model/presetCatalog";
 import {
   buildSavedDefaultEntry,
+  type DefaultTuningTable,
   defaultTuningKey,
   isSameTuning,
   normalizeSavedEntry,
@@ -27,9 +31,21 @@ import {
   selectInstrumentStrings,
   selectInstrumentTuning,
   selectInstrumentTuningAtomicEpoch,
+  type InstrumentCoreState,
 } from "@features/instrument/store/useInstrumentCoreStore";
 
-const selectInstrumentConfigStore = (state) => ({
+export type InstrumentConfigInput = {
+  system: { divisions: number };
+  systemId: string;
+  factory?: (edo: number) => number;
+  presetMeta: PresetsBySystem | null | undefined;
+  defaultTunings: DefaultTuningTable | null | undefined;
+  presetTunings: PresetsBySystem | null | undefined;
+};
+
+export type InstrumentConfig = ReturnType<typeof useInstrumentConfig>;
+
+const selectInstrumentConfigStore = (state: InstrumentCoreState) => ({
   strings: selectInstrumentStrings(state),
   frets: selectInstrumentFrets(state),
   fretsTouched: selectInstrumentFretsTouched(state),
@@ -49,7 +65,7 @@ export function useInstrumentConfig({
   presetMeta,
   defaultTunings,
   presetTunings,
-}) {
+}: InstrumentConfigInput) {
   const instrumentStore = useInstrumentCoreStore(
     useShallow(selectInstrumentConfigStore),
   );
@@ -83,7 +99,7 @@ export function useInstrumentConfig({
   );
   const saved = savedEntry.tuning;
   const savedMeta = savedEntry.meta;
-  const savedExists = Array.isArray(saved) && saved.length > 0;
+  const savedExists = isReadonlyArray<string>(saved) && saved.length > 0;
 
   const factoryDefault = useMemo(
     () => resolveFactoryDefault(defaultTunings, systemId, strings, saved),
@@ -91,7 +107,7 @@ export function useInstrumentConfig({
   );
 
   const getPreferredDefault = useCallback(() => {
-    if (savedExists) return Array.isArray(saved) ? saved.slice() : [];
+    if (savedExists) return isReadonlyArray<string>(saved) ? saved.slice() : [];
     return factoryDefault;
   }, [savedExists, saved, factoryDefault]);
 
@@ -134,7 +150,7 @@ export function useInstrumentConfig({
   });
 
   const saveDefault = useCallback(
-    (nextStringMeta, nextBoardMeta) => {
+    (nextStringMeta: StringMeta[] | null, nextBoardMeta: BoardMeta | null) => {
       const isFactory = isSameTuning(tuning, factoryDefault);
       updateUserDefaultTuningMap((next) => {
         if (isFactory) {
@@ -156,7 +172,7 @@ export function useInstrumentConfig({
   }, [boardMeta, saveDefault, stringMeta]);
 
   const defaultForCount = useCallback(
-    (count) =>
+    (count: number) =>
       resolveDefaultForCount({
         userDefaultTuningMap,
         defaultTunings,
@@ -253,11 +269,11 @@ export function useInstrumentConfig({
   };
 }
 
-export function getInstrumentCapoSlice(instrumentConfig) {
+export function getInstrumentCapoSlice(instrumentConfig: InstrumentConfig) {
   return instrumentConfig.capo;
 }
 
-export function useInstrumentFretsSlice(instrumentConfig) {
+export function useInstrumentFretsSlice(instrumentConfig: InstrumentConfig) {
   const { state, actions, derived } = instrumentConfig;
   return useMemo(
     () => ({

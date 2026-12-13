@@ -1,3 +1,3 @@
-export { default as ShareConfigModal } from "@features/share/components/ShareConfigModal";
+export { default as ShareModal } from "@features/share/components/ShareModal";
 export { useUrlShareHydration } from "@features/share/hooks/useUrlShareHydration";
 export { buildRawShareState } from "@features/share/model/shareState";

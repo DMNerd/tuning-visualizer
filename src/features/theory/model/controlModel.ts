@@ -9,6 +9,78 @@ import { identifyScales } from "@domain/theory/scaleIdentify";
 // the finder shows a few scales and the rest on request
 const MAX_SCALE_MATCHES = 24;
 import { chordsInScale, modesOfScale } from "@domain/theory/scaleHarmony";
+import type { ScaleDef } from "@domain/theory/scales";
+import type { RandomizeMode } from "@features/theory/hooks/useRandomScale";
+import type { NameForPc } from "@features/theory/hooks/useSystemNoteNames";
+
+type StringSetter = (value: string) => void;
+type FlagSetter = (value?: unknown) => void;
+
+export interface TheoryControlSystemInput {
+  system: { divisions: number; refFreq?: number; id?: string };
+  sysNames: string[];
+  rootIx?: number;
+  nameForPc: NameForPc;
+}
+
+export interface TheoryControlScaleInput {
+  root: string;
+  setRoot: StringSetter;
+  scale: string;
+  setScale: StringSetter;
+  scaleOptions?: ScaleDef[];
+  intervals?: number[];
+}
+
+export interface TheoryControlChordInput {
+  chordRoot: string;
+  setChordRoot: StringSetter;
+  chordType: string;
+  setChordType: StringSetter;
+  chordRootIx?: number;
+  showChord: boolean;
+  setShowChord: FlagSetter;
+  hideNonChord: boolean;
+  setHideNonChord: FlagSetter;
+  chordCapoRelative?: boolean;
+  setChordCapoRelative: FlagSetter;
+  chordIgnoresScale?: boolean;
+  setChordIgnoresScale: FlagSetter;
+  chordFinderActive?: boolean;
+  setChordFinderActive: FlagSetter;
+  pickedPcs?: number[];
+  togglePickedPc: (pc: number) => void;
+  clearPickedPcs: () => void;
+  chordTonePcs?: Set<number> | null;
+  chordOverlayPcs?: Set<number> | null;
+}
+
+export interface TheoryControlRandomizeInput {
+  randomizeMode?: RandomizeMode;
+  setRandomizeMode: (mode: RandomizeMode) => void;
+  onRandomize: () => void;
+}
+
+export interface TheoryControlDefaults {
+  root?: string;
+  scale?: string;
+  chordRoot?: string;
+  chordType?: string;
+}
+
+export interface TheoryControlModelInput {
+  system: TheoryControlSystemInput;
+  scale: TheoryControlScaleInput;
+  chord: TheoryControlChordInput;
+  randomize: TheoryControlRandomizeInput;
+  defaults?: TheoryControlDefaults;
+  capo?: { capoFret?: number };
+}
+
+export type TheoryControlModel = ReturnType<typeof buildTheoryControlModel>;
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
 
 export function buildTheoryControlModel({
   system,
@@ -17,11 +89,11 @@ export function buildTheoryControlModel({
   randomize,
   defaults,
   capo,
-}) {
+}: TheoryControlModelInput) {
   const divisions =
     Number(system?.system?.divisions) || system?.sysNames?.length || 12;
   const scaleIntervals = Array.isArray(scale?.intervals) ? scale.intervals : [];
-  const safeRootIx = Number.isFinite(system?.rootIx) ? system.rootIx : 0;
+  const safeRootIx = isFiniteNumber(system?.rootIx) ? system.rootIx : 0;
 
   const scaleTonePcs = scaleIntervals.map(
     (interval) =>
@@ -31,23 +103,26 @@ export function buildTheoryControlModel({
     typeof system?.nameForPc === "function" ? system.nameForPc(pc) : String(pc),
   );
 
-  const capoFret = Number.isFinite(capo?.capoFret) ? capo.capoFret : 0;
+  const capoFret = isFiniteNumber(capo?.capoFret) ? capo.capoFret : 0;
   const chordCapoRelative = Boolean(chord?.chordCapoRelative);
   const effectiveCapoPitchOffset = getEffectiveCapoPitchOffset(
     capoFret,
     divisions,
   );
   const transposeBy = chordCapoRelative ? effectiveCapoPitchOffset : 0;
-  const transposedChordRootPc = Number.isFinite(chord?.chordRootIx)
+  const chordRootIx = chord?.chordRootIx;
+  const transposedChordRootPc = isFiniteNumber(chordRootIx)
     ? transposeCapoRelativeChordRootPc({
-        pc: chord.chordRootIx,
+        pc: chordRootIx,
         capoFret,
         chordCapoRelative,
         divisions,
       })
     : chord?.chordRootIx;
   const transposedChordRoot =
-    chordCapoRelative && typeof system?.nameForPc === "function"
+    chordCapoRelative &&
+    typeof system?.nameForPc === "function" &&
+    transposedChordRootPc !== undefined
       ? system.nameForPc(transposedChordRootPc)
       : chord?.chordRoot;
   const chordTonePcs = transposePitchClassSet(
@@ -90,14 +165,18 @@ export function buildTheoryControlModel({
     Boolean(chord?.showChord) &&
     Boolean(chord?.hideNonChord) &&
     Boolean(chord?.chordIgnoresScale) &&
-    Number.isFinite(transposedChordRootPc) &&
-    chordTonePcs?.size > 0;
-  const fretboardRootIx = chordAsScale ? transposedChordRootPc : safeRootIx;
-  const fretboardIntervals = chordAsScale
-    ? [...chordTonePcs]
-        .map((pc) => (pc - transposedChordRootPc + divisions) % divisions)
-        .sort((a, b) => a - b)
-    : scaleIntervals;
+    isFiniteNumber(transposedChordRootPc) &&
+    (chordTonePcs?.size ?? 0) > 0;
+  const fretboardRootIx =
+    chordAsScale && transposedChordRootPc !== undefined
+      ? transposedChordRootPc
+      : safeRootIx;
+  const fretboardIntervals =
+    chordAsScale && chordTonePcs && transposedChordRootPc !== undefined
+      ? [...chordTonePcs]
+          .map((pc) => (pc - transposedChordRootPc + divisions) % divisions)
+          .sort((a, b) => a - b)
+      : scaleIntervals;
 
   return {
     state: {

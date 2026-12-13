@@ -5,6 +5,9 @@ import {
   useCallback,
   useMemo,
   useRef,
+  type KeyboardEvent,
+  type MouseEvent,
+  type Ref,
 } from "react";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
@@ -13,14 +16,21 @@ import { useSystemNoteNames } from "@features/theory/hooks/useSystemNoteNames";
 import { useScaleAndChord } from "@features/theory/hooks/useScaleAndChord";
 import { useInlays } from "@features/fretboard/hooks/useInlays";
 import { useLabels } from "@features/fretboard/hooks/useLabels";
-import { MICRO_LABEL_STYLES } from "@shared/lib/fretLabels";
+import {
+  MICRO_LABEL_STYLES,
+  type BuildFretLabelOptions,
+  type MicroLabelStyle,
+} from "@shared/lib/fretLabels";
+import type { DisplayPrefs } from "@shared/config/appDefaults";
+import type { BoardMeta, StringMeta } from "@domain/meta/meta";
+import type { TuningLookupResult } from "@domain/theory/tuning";
 import {
   arrayRefAndLengthEqual,
   keysIdentical,
   objectRefAndKeyEqual,
   setRefAndSizeEqual,
 } from "@shared/lib/memo";
-import { createTextFit } from "@shared/lib/textFit";
+import { createTextFit, type FittedLabel } from "@shared/lib/textFit";
 import {
   maybePreventContextMenu,
   parseDatasetNumber,
@@ -30,6 +40,8 @@ import {
   estimateMinimumDotSize,
   buildFitCacheKey,
   buildWidthCacheKey,
+  type FitLabelFn,
+  type MeasureWidthFn,
 } from "@features/fretboard/model/labelFit";
 import {
   normalizeHiddenFrets,
@@ -57,8 +69,46 @@ const NUT_VERTICAL_PADDING = 8;
 const APP_FONT_STACK =
   'Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 
-function getOrCompute(cache, key, compute) {
-  if (cache.has(key)) return cache.get(key);
+export type FretboardSystem = TuningLookupResult["system"];
+
+export type SelectNoteHandler = (
+  pc: number,
+  name: string,
+  event: MouseEvent<SVGSVGElement>,
+) => void;
+
+export type FretboardProps = {
+  strings: number;
+  frets: number;
+  tuning: string[];
+  rootIx: number;
+  intervals?: number[] | null;
+  accidental: DisplayPrefs["accidental"];
+  noteNaming?: DisplayPrefs["noteNaming"];
+  microLabelStyle?: MicroLabelStyle | null;
+  show: DisplayPrefs["show"];
+  showOpen: boolean;
+  showFretNums: boolean;
+  dotSize: number;
+  lefty: boolean;
+  system: FretboardSystem;
+  chordPCs?: Set<number> | null;
+  chordRootPc?: number | null;
+  openOnlyInMode: DisplayPrefs["openOnlyInMode"];
+  colorByDegree: boolean;
+  colorByShape?: boolean;
+  hideNonChord: boolean;
+  showAllNotes?: boolean;
+  stringMeta?: StringMeta[] | null;
+  boardMeta?: BoardMeta | null;
+  onSelectNote?: SelectNoteHandler | null;
+  capoFret?: number | null;
+  onSetCapo?: (fret: number) => void;
+  ref?: Ref<SVGSVGElement>;
+};
+
+function getOrCompute<K, V>(cache: Map<K, V>, key: K, compute: () => V): V {
+  if (cache.has(key)) return cache.get(key)!;
   const value = compute();
   cache.set(key, value);
   return value;
@@ -93,9 +143,9 @@ function Fretboard({
   capoFret,
   onSetCapo = () => {},
   ref,
-}) {
+}: FretboardProps) {
   const { t } = useTranslation();
-  const svgRef = useRef(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const textFit = useMemo(
     () => createTextFit({ fontFamily: APP_FONT_STACK }),
     [],
@@ -150,7 +200,7 @@ function Fretboard({
     else if (ref) ref.current = svgRef.current;
   }, [ref, width, height]);
 
-  const displayX = (x) => (lefty ? width - x : x);
+  const displayX = (x: number) => (lefty ? width - x : x);
 
   const pcForName = pcFromName;
   const notePlacementMode =
@@ -162,7 +212,7 @@ function Fretboard({
   );
 
   const isFretHidden = useCallback(
-    (fretIndex) => isHiddenFret(hiddenFrets, fretIndex),
+    (fretIndex: number) => isHiddenFret(hiddenFrets, fretIndex),
     [hiddenFrets],
   );
   const visibleFrets = useMemo(
@@ -188,7 +238,7 @@ function Fretboard({
   );
 
   const betweenVisibleFretsX = useCallback(
-    (fret) => betweenVisibleFretsXByFret[fret] ?? betweenFretsX(fret),
+    (fret: number) => betweenVisibleFretsXByFret[fret] ?? betweenFretsX(fret),
     [betweenVisibleFretsXByFret, betweenFretsX],
   );
 
@@ -229,9 +279,9 @@ function Fretboard({
   });
 
   const microLabelOpts = useMemo(
-    () => ({
+    (): BuildFretLabelOptions => ({
       microStyle: microLabelStyle ?? MICRO_LABEL_STYLES.Letters,
-      accidental,
+      accidental: accidental === "flat" ? "flat" : "sharp",
     }),
     [microLabelStyle, accidental],
   );
@@ -239,13 +289,13 @@ function Fretboard({
   const typographyCaches = useMemo(
     () => ({
       scope: typographyCacheScope,
-      fitByConfig: new Map(),
-      widthByTextStyle: new Map(),
+      fitByConfig: new Map<string, FittedLabel | null>(),
+      widthByTextStyle: new Map<string, number>(),
     }),
     [typographyCacheScope],
   );
 
-  const fitLabelCached = useCallback(
+  const fitLabelCached = useCallback<FitLabelFn>(
     (variants, maxWidth, options) => {
       const cacheKey = buildFitCacheKey({
         variants,
@@ -265,7 +315,7 @@ function Fretboard({
     [textFit, typographyCaches],
   );
 
-  const measureWidthCached = useCallback(
+  const measureWidthCached = useCallback<MeasureWidthFn>(
     (label, options) => {
       const cacheKey = buildWidthCacheKey({
         label,
@@ -401,7 +451,10 @@ function Fretboard({
   );
 
   const selectNoteFromEvent = useCallback(
-    (event, { preventContextMenu = false } = {}) => {
+    (
+      event: MouseEvent<SVGSVGElement>,
+      { preventContextMenu = false }: { preventContextMenu?: boolean } = {},
+    ) => {
       if (!onSelectNote) return;
       const noteElement = resolveClosestDatasetElement(
         event.target,
@@ -416,11 +469,12 @@ function Fretboard({
   );
   const handleDelegatedNoteClick = selectNoteFromEvent;
   const handleDelegatedNoteContextMenu = useCallback(
-    (event) => selectNoteFromEvent(event, { preventContextMenu: true }),
+    (event: MouseEvent<SVGSVGElement>) =>
+      selectNoteFromEvent(event, { preventContextMenu: true }),
     [selectNoteFromEvent],
   );
 
-  const inlayCenterX = (f) =>
+  const inlayCenterX = (f: number) =>
     padLeft + nutW + ((f === 1 ? 0 : fretXs[f - 2]) + fretXs[f - 1]) / 2;
   const inlayCenterY = padTop + (height - padTop - padBottom) / 2;
 
@@ -564,7 +618,7 @@ function Fretboard({
               role: "button",
               tabIndex: 0,
               onClick: () => onSetCapo(f),
-              onKeyDown: (e) => {
+              onKeyDown: (e: KeyboardEvent<SVGTextElement>) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
                   onSetCapo(f);
@@ -608,7 +662,7 @@ function Fretboard({
 
 // Props compared by identity; the rest below use cheaper structural checks
 // (arrays/sets by ref+length, objects by the specific keys Fretboard reads).
-const IDENTITY_PROPS = [
+const IDENTITY_PROPS: (keyof FretboardProps)[] = [
   "strings",
   "frets",
   "rootIx",
@@ -632,7 +686,7 @@ const IDENTITY_PROPS = [
   "ref",
 ];
 
-function areFretboardPropsEqual(prev, next) {
+function areFretboardPropsEqual(prev: FretboardProps, next: FretboardProps) {
   return (
     keysIdentical(prev, next, IDENTITY_PROPS) &&
     objectRefAndKeyEqual(prev.system, next.system, "id") &&

@@ -4,8 +4,15 @@ import { immer } from "zustand/middleware/immer";
 
 import { STORAGE_KEYS } from "@shared/lib/storage/storageKeys";
 import { createScopedStorage } from "@shared/lib/storage/scopedStorage";
-import { DISPLAY_DEFAULTS } from "@shared/config/appDefaults";
-import { createPrefsActions } from "@shared/lib/createPrefsActions";
+import {
+  DISPLAY_DEFAULTS,
+  type DisplayPrefs,
+} from "@shared/config/appDefaults";
+import {
+  createPrefsActions,
+  type PrefsSetters,
+  type PrefsState,
+} from "@shared/lib/createPrefsActions";
 
 const SETTER_KEYS = [
   "show",
@@ -19,20 +26,30 @@ const SETTER_KEYS = [
   "colorByDegree",
   "colorByShape",
   "lefty",
-];
+] as const;
+
+export type DisplaySetters = PrefsSetters<DisplayPrefs, typeof SETTER_KEYS>;
+
+export type DisplayPrefsState = PrefsState<DisplayPrefs, typeof SETTER_KEYS> & {
+  resetPrefs: () => void;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object";
+}
 
 // One-time upgrade for prefs persisted before openOnlyInScale/openOnlyInChord
 // were unified into a single openOnlyInMode field — only runs when loading
 // old localStorage data that predates the enum, never on fresh writes.
-function migrateOpenOnlyPrefs(prefs) {
-  if (!prefs || typeof prefs !== "object") return prefs;
+function migrateOpenOnlyPrefs(prefs: unknown): Partial<DisplayPrefs> {
+  if (!isRecord(prefs)) return {};
   if ("openOnlyInMode" in prefs) return prefs;
   if (!("openOnlyInScale" in prefs) && !("openOnlyInChord" in prefs)) {
     return prefs;
   }
   const { openOnlyInScale, openOnlyInChord, ...rest } = prefs;
   return {
-    ...rest,
+    ...(rest as Partial<DisplayPrefs>),
     openOnlyInMode: openOnlyInChord
       ? "chord"
       : openOnlyInScale
@@ -41,7 +58,7 @@ function migrateOpenOnlyPrefs(prefs) {
   };
 }
 
-export const useDisplayPrefsStore = create(
+export const useDisplayPrefsStore = create<DisplayPrefsState>()(
   persist(
     immer((set, get) => ({
       ...createPrefsActions(set, get, DISPLAY_DEFAULTS, SETTER_KEYS),
@@ -55,10 +72,12 @@ export const useDisplayPrefsStore = create(
       partialize: (state) => ({ prefs: state.prefs }),
       merge: (persisted, current) => ({
         ...current,
-        ...persisted,
+        ...(isRecord(persisted) ? persisted : {}),
         prefs: {
           ...DISPLAY_DEFAULTS,
-          ...migrateOpenOnlyPrefs(persisted?.prefs || {}),
+          ...migrateOpenOnlyPrefs(
+            (isRecord(persisted) && persisted.prefs) || {},
+          ),
         },
       }),
       onRehydrateStorage: () => (state) => {
@@ -68,10 +87,13 @@ export const useDisplayPrefsStore = create(
   ),
 );
 
-export const selectDisplayPrefs = (state) => state.prefs;
-export const selectDisplaySetPrefs = (state) => state.setPrefs;
-export const selectDisplayResetPrefs = (state) => state.resetPrefs;
-export const selectDisplaySetters = (state) => state.setters;
-export const selectDisplayHydrateWithDefaults = (state) =>
+export const selectDisplayPrefs = (state: DisplayPrefsState) => state.prefs;
+export const selectDisplaySetPrefs = (state: DisplayPrefsState) =>
+  state.setPrefs;
+export const selectDisplayResetPrefs = (state: DisplayPrefsState) =>
+  state.resetPrefs;
+export const selectDisplaySetters = (state: DisplayPrefsState) => state.setters;
+export const selectDisplayHydrateWithDefaults = (state: DisplayPrefsState) =>
   state.hydrateWithDefaults;
-export const selectDisplayIsHydrated = (state) => state.isHydrated;
+export const selectDisplayIsHydrated = (state: DisplayPrefsState) =>
+  state.isHydrated;

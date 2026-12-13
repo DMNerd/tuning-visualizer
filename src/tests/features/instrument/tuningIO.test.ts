@@ -15,7 +15,7 @@ const basePack = {
   },
 };
 
-test("parseTuningPack accepts legacy packs with version", () => {
+void test("parseTuningPack accepts legacy packs with version", () => {
   const legacy = { ...basePack, version: 2 };
   const parsed = parseTuningPack(legacy);
 
@@ -23,7 +23,7 @@ test("parseTuningPack accepts legacy packs with version", () => {
   assert.equal(parsed.name, basePack.name);
 });
 
-test("parseTuningPack rejects packs with non-positive edo", () => {
+void test("parseTuningPack rejects packs with non-positive edo", () => {
   const invalid = {
     ...basePack,
     system: { edo: 0 },
@@ -35,7 +35,7 @@ test("parseTuningPack rejects packs with non-positive edo", () => {
   );
 });
 
-test("parseTuningPack rejects packs with non-integer edo", () => {
+void test("parseTuningPack rejects packs with non-integer edo", () => {
   const invalid = {
     ...basePack,
     system: { edo: 12.5 },
@@ -47,7 +47,7 @@ test("parseTuningPack rejects packs with non-integer edo", () => {
   );
 });
 
-test("parseTuningPack rejects strings missing note and midi", () => {
+void test("parseTuningPack rejects strings missing note and midi", () => {
   const invalid = {
     ...basePack,
     tuning: {
@@ -64,7 +64,7 @@ test("parseTuningPack rejects strings missing note and midi", () => {
   );
 });
 
-test("parseTuningPack rejects packs with too few strings", () => {
+void test("parseTuningPack rejects packs with too few strings", () => {
   const invalid = {
     ...basePack,
     tuning: {
@@ -78,7 +78,7 @@ test("parseTuningPack rejects packs with too few strings", () => {
   );
 });
 
-test("parseTuningPack rejects packs with too many strings", () => {
+void test("parseTuningPack rejects packs with too many strings", () => {
   const invalid = {
     ...basePack,
     tuning: {
@@ -92,7 +92,7 @@ test("parseTuningPack rejects packs with too many strings", () => {
   );
 });
 
-test("parseTuningPack accepts packs that meet string requirements", () => {
+void test("parseTuningPack accepts packs that meet string requirements", () => {
   const valid = {
     ...basePack,
     tuning: {
@@ -105,7 +105,7 @@ test("parseTuningPack accepts packs that meet string requirements", () => {
   assert.doesNotThrow(() => parseTuningPack(valid));
 });
 
-test("parseTuningPack preserves optional top-level spelling field", () => {
+void test("parseTuningPack preserves optional top-level spelling field", () => {
   const withSpelling = {
     ...basePack,
     spelling: "de-h/b",
@@ -116,7 +116,7 @@ test("parseTuningPack preserves optional top-level spelling field", () => {
   assert.equal(parsed.spelling, "de-h/b");
 });
 
-test("parseTuningPack trims top-level spelling and omits blank values", () => {
+void test("parseTuningPack trims top-level spelling and omits blank values", () => {
   const spaced = parseTuningPack({
     ...basePack,
     spelling: "  czech  ",
@@ -130,7 +130,7 @@ test("parseTuningPack trims top-level spelling and omits blank values", () => {
   assert.equal(Object.prototype.hasOwnProperty.call(blank, "spelling"), false);
 });
 
-test("parsed custom pack spelling hint is preserved for downstream coercion", () => {
+void test("parsed custom pack spelling hint is preserved for downstream coercion", () => {
   const parsed = parseTuningPack({
     ...basePack,
     spelling: "czech",
@@ -144,10 +144,11 @@ test("parsed custom pack spelling hint is preserved for downstream coercion", ()
   });
 
   const normalized = coerceAnyTuning(parsed);
+  assert.ok(normalized);
   assert.deepEqual(normalized.slice(0, 2), ["B", "Bb"]);
 });
 
-test("removePackByIdentifier removes packs with empty names using meta id", () => {
+void test("removePackByIdentifier removes packs with empty names using meta id", () => {
   const packs = [
     { name: "", meta: { id: "pack-a" } },
     { name: "", meta: { id: "pack-b" } },
@@ -156,10 +157,10 @@ test("removePackByIdentifier removes packs with empty names using meta id", () =
   const result = removePackByIdentifier(packs, { meta: { id: "pack-a" } });
 
   assert.equal(result.length, 1);
-  assert.equal(result[0].meta.id, "pack-b");
+  assert.equal(result[0].meta?.id, "pack-b");
 });
 
-test("removePackByIdentifier removes only the targeted duplicate-named pack", () => {
+void test("removePackByIdentifier removes only the targeted duplicate-named pack", () => {
   const packs = [
     { name: "Duplicate", meta: { id: "pack-1" } },
     { name: "Duplicate", meta: { id: "pack-2" } },
@@ -170,12 +171,12 @@ test("removePackByIdentifier removes only the targeted duplicate-named pack", ()
 
   assert.equal(result.length, 2);
   assert.deepEqual(
-    result.map((pack) => pack.meta.id),
+    result.map((pack) => pack.meta?.id),
     ["pack-1", "pack-3"],
   );
 });
 
-test("sanitizeBoardMetaForModeStorage omits default fretless style fields when mode intent is fretless", () => {
+void test("sanitizeBoardMetaForModeStorage omits default fretless style fields when mode intent is fretless", () => {
   const sanitized = sanitizeBoardMetaForModeStorage({
     neckFilterMode: "fretless",
     fretStyle: "dotted",
@@ -189,7 +190,7 @@ test("sanitizeBoardMetaForModeStorage omits default fretless style fields when m
   });
 });
 
-test("sanitizeBoardMetaForModeStorage preserves notePlacement meta without fretless mode", () => {
+void test("sanitizeBoardMetaForModeStorage preserves notePlacement meta without fretless mode", () => {
   const sanitized = sanitizeBoardMetaForModeStorage({
     notePlacement: "onFret",
     fretStyle: "solid",

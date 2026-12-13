@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { buildDegreePalette, getDegreeColor } from "@shared/lib/degreeColors";
 
-test("buildDegreePalette assigns root and evenly spaced hues", () => {
+void test("buildDegreePalette assigns root and evenly spaced hues", () => {
   const palette = buildDegreePalette(3, {
     rootColor: "red",
     saturation: 50,
@@ -17,7 +17,7 @@ test("buildDegreePalette assigns root and evenly spaced hues", () => {
   ]);
 });
 
-test("getDegreeColor returns palette color and falls back for invalid", () => {
+void test("getDegreeColor returns palette color and falls back for invalid", () => {
   assert.equal(
     getDegreeColor(2, 3, { saturation: 50, lightness: 50 }),
     "hsl(0 50% 50%)",

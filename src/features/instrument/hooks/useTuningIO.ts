@@ -25,10 +25,26 @@ import {
   useInstrumentWorkflowStore,
   selectInstrumentWorkflowActions,
   selectWorkflowCustomTunings,
+  type CustomTuningPack,
 } from "@features/instrument/store/useInstrumentWorkflowStore";
 import { sanitizeBoardMetaForModeStorage } from "@domain/presets/neckFilterModes";
+import type { BoardMeta, StringMeta } from "@domain/meta/meta";
 
-export function useTuningIO({ systemId, strings, TUNINGS }) {
+export type TuningSystemsMap = Readonly<Record<string, { divisions: number }>>;
+
+export type TuningIOInput = {
+  systemId: string;
+  strings: number;
+  TUNINGS: TuningSystemsMap;
+};
+
+export type SaveCustomTuningOptions = { replaceName?: string | null };
+
+type ToastError = { message?: string } | null | undefined;
+
+export type TuningIO = ReturnType<typeof useTuningIO>;
+
+export function useTuningIO({ systemId, strings, TUNINGS }: TuningIOInput) {
   const customTunings = useInstrumentWorkflowStore(selectWorkflowCustomTunings);
   const { updateCustomTunings } = useInstrumentWorkflowStore(
     useShallow(selectInstrumentWorkflowActions),
@@ -69,7 +85,11 @@ export function useTuningIO({ systemId, strings, TUNINGS }) {
   const parsePack = parseTuningPack;
 
   const getCurrentTuningPack = useCallback(
-    (tuning, stringMeta = null, boardMeta = null) => {
+    (
+      tuning: string[],
+      stringMeta: StringMeta[] | null = null,
+      boardMeta: BoardMeta | null = null,
+    ): CustomTuningPack => {
       const sys = TUNINGS[systemId];
       const cleanStringMeta = Array.isArray(stringMeta) ? stringMeta : null;
       const cleanBoardMeta =
@@ -106,7 +126,10 @@ export function useTuningIO({ systemId, strings, TUNINGS }) {
   const getAllCustomTunings = getExistingCustomTunings;
 
   const saveCustomTuning = useCallback(
-    (pack, options = {}) => {
+    (
+      pack: unknown,
+      options: SaveCustomTuningOptions = {},
+    ): CustomTuningPack => {
       const parsed = ensurePackHasId(parsePack(pack));
 
       const desiredName = normalizePackName(parsed?.name);
@@ -133,17 +156,20 @@ export function useTuningIO({ systemId, strings, TUNINGS }) {
   );
 
   const deleteCustomTuning = useCallback(
-    (identifier) => {
+    (identifier: unknown): void => {
       if (!identifier) return;
       const existing = getExistingCustomTunings();
-      const filtered = removePackByIdentifier(existing, identifier);
+      const filtered = removePackByIdentifier(
+        existing,
+        identifier,
+      ) as CustomTuningPack[];
       updateCustomTunings(() => filtered);
     },
     [getExistingCustomTunings, updateCustomTunings],
   );
 
   const onImportTunings = useCallback(
-    (packsRaw, filenames = []) => {
+    (packsRaw: unknown, filenames: readonly unknown[] = []): void => {
       const sanitizedInput = Array.isArray(packsRaw)
         ? packsRaw.map(stripVersionField)
         : packsRaw;
@@ -189,13 +215,13 @@ export function useTuningIO({ systemId, strings, TUNINGS }) {
   );
 
   const importFromJson = useCallback(
-    async (json, filenames = []) => {
+    async (json: unknown, filenames: readonly unknown[] = []) => {
       return withToastPromise(
         () => onImportTunings(json, filenames),
         {
           loading: i18n.t("packs.importLoading"),
           success: i18n.t("packs.importSuccess"),
-          error: (e) => e?.message || i18n.t("packs.importError"),
+          error: (e: ToastError) => e?.message || i18n.t("packs.importError"),
         },
         "import-tunings",
       );
@@ -204,7 +230,11 @@ export function useTuningIO({ systemId, strings, TUNINGS }) {
   );
 
   const exportCurrent = useCallback(
-    (tuning, stringMeta, boardMeta) => {
+    (
+      tuning: string[],
+      stringMeta?: StringMeta[] | null,
+      boardMeta?: BoardMeta | null,
+    ) => {
       return withToastPromise(
         () => {
           const pack = getCurrentTuningPack(tuning, stringMeta, boardMeta);
@@ -214,7 +244,7 @@ export function useTuningIO({ systemId, strings, TUNINGS }) {
         {
           loading: i18n.t("packs.exportCurrentLoading"),
           success: i18n.t("packs.exportCurrentSuccess"),
-          error: (e) => e?.message || i18n.t("packs.exportError"),
+          error: (e: ToastError) => e?.message || i18n.t("packs.exportError"),
         },
         "export-current-tuning",
       );
@@ -232,7 +262,7 @@ export function useTuningIO({ systemId, strings, TUNINGS }) {
       {
         loading: i18n.t("packs.exportAllLoading"),
         success: i18n.t("packs.exportAllSuccess"),
-        error: (e) => e?.message || i18n.t("packs.exportError"),
+        error: (e: ToastError) => e?.message || i18n.t("packs.exportError"),
       },
       "export-all-tunings",
     );

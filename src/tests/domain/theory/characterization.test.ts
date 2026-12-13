@@ -7,7 +7,7 @@
 // (decision D1): `edoDiffs` lists them instead of failing.
 //
 // Regenerate the fixture (only when a change is intended):
-//   CHARACTERIZE_UPDATE=1 pnpm test src/tests/domain/theory/characterization.test.js
+//   CHARACTERIZE_UPDATE=1 pnpm test src/tests/domain/theory/characterization.test.ts
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -22,7 +22,27 @@ import {
   buildNameToPcMap,
   nameForPcWithDisplayAccidentals,
   resolvePcForName,
+  type PitchSystem,
 } from "@features/fretboard/hooks/usePitchMapping";
+import type { DisplayPrefs } from "@shared/config/appDefaults";
+
+type NamesByKey = Record<string, string[]>;
+type ParseByKey = Record<string, Record<string, number>>;
+type ChordPcsByEdo = Record<string, Record<string, number[]>>;
+type ScaleSnapshot = { label: string; systemId: string; pcs: number[] };
+
+interface Snapshot {
+  names: NamesByKey;
+  parse: ParseByKey;
+  otherEdoNames: Record<string, string[]>;
+  chordPcs: ChordPcsByEdo;
+  scales: ScaleSnapshot[];
+  baselineScales: Record<string, Omit<ScaleSnapshot, "systemId">[]>;
+  detection: Record<string, string[]>;
+}
+
+type EdoSection = "otherEdoNames" | "chordPcs" | "baselineScales";
+type FixturePath = ["names", string, number];
 
 // Test options come from the environment (node:test runs under Node)
 const env = globalThis.process?.env ?? {};
@@ -57,13 +77,13 @@ const CHORD_TYPES = [
   "min↓3",
   "quartal",
 ];
-const ACCIDENTALS = ["sharp", "flat", "both"];
-const NAMINGS = ["english", "german"];
+const ACCIDENTALS: DisplayPrefs["accidental"][] = ["sharp", "flat", "both"];
+const NAMINGS: DisplayPrefs["noteNaming"][] = ["english", "german"];
 
 // Intentional changes to 12/24-TET values: [path into the fixture, new
 // value, the plan decision that allows it].
 const D2 = "D2: 24-TET flat names follow one rule (Db↑ -> D↓, Eb↑ -> E↓)";
-const ALLOWED_CHANGES = [
+const ALLOWED_CHANGES: [FixturePath, string, string][] = [
   [["names", "24-TET/flat/english", 3], "D↓", D2],
   [["names", "24-TET/flat/english", 7], "E↓", D2],
   [["names", "24-TET/flat/german", 3], "Deh", D2],
@@ -80,10 +100,10 @@ const ALLOWED_CHANGES = [
 // often agree. A 24-TET name may change only to another spelling of the
 // same step.
 const D6_ARROWS = /[↑↓]|ih$|eh$/i;
-function respelledNames(recorded, current) {
+function respelledNames(recorded: NamesByKey, current: NamesByKey): NamesByKey {
   const allowed = structuredClone(recorded);
   for (const [key, names] of Object.entries(recorded)) {
-    const [id, accidental, naming] = key.split("/");
+    const [id, accidental, naming] = splitNamesKey(key);
     const system = TUNINGS[id];
     const map = buildNameToPcMap(system, naming, accidental);
     names.forEach((name, pc) => {
@@ -102,29 +122,52 @@ function respelledNames(recorded, current) {
 // root and bass may be respelled, but must name the same steps, and a
 // microtonal chord type may have Kite's name for the same notes ("(↓3)" is
 // "~" in 24-TET)
-const arrowsFirst = (symbol) =>
+const arrowsFirst = (symbol: string) =>
   symbol.replace(/([A-G](?:#+|b+)?)([↑↓]+)/g, "$2$1");
 const NOTE = "[↑↓]*[A-G](?:#+|b+)?";
 const SYMBOL = new RegExp(`^(${NOTE})(.*?)(?:/(${NOTE}))?$`);
-function sameChordSymbol(now, recorded, edo) {
+function sameChordSymbol(now: string, recorded: string, edo: number) {
   const a = SYMBOL.exec(now);
   const b = SYMBOL.exec(arrowsFirst(recorded));
   if (!a || !b) return now === recorded;
-  const pc = (name) => (name ? nameToPc(name, edo) : null);
+  const pc = (name: string | undefined) => (name ? nameToPc(name, edo) : null);
   const sameType = a[2] === b[2] || sameChordType(a[2], b[2], edo);
   return sameType && pc(a[1]) === pc(b[1]) && pc(a[3]) === pc(b[3]);
 }
-const chordNotes = (type, edo) =>
+const chordNotes = (type: string, edo: number) =>
   sortedPcs(buildChordPCsFromPc(0, migrateChordType(type), edo)).join();
-const sameChordType = (a, b, edo) => chordNotes(a, edo) === chordNotes(b, edo);
+const sameChordType = (a: string, b: string, edo: number) =>
+  chordNotes(a, edo) === chordNotes(b, edo);
 
-const systemFor = (edo) =>
-  TUNINGS[`${edo}-TET`] ?? findSystemByEdo(TUNINGS, edo).system;
-const sortedPcs = (set) => [...set].sort((a, b) => a - b);
+const systemFor = (edo: number): PitchSystem => {
+  const system = TUNINGS[`${edo}-TET`] ?? findSystemByEdo(TUNINGS, edo)?.system;
+  assert.ok(system, `${edo}-EDO`);
+  return system;
+};
+const sortedPcs = (set: Iterable<number>) => [...set].sort((a, b) => a - b);
 
-function characterize() {
-  const names = {};
-  const parse = {};
+function splitNamesKey(
+  key: string,
+): [string, DisplayPrefs["accidental"], DisplayPrefs["noteNaming"]] {
+  const [id, accidental, naming] = key.split("/");
+  assert.ok(
+    ACCIDENTALS.some((value) => value === accidental),
+    key,
+  );
+  assert.ok(
+    NAMINGS.some((value) => value === naming),
+    key,
+  );
+  return [
+    id,
+    accidental as DisplayPrefs["accidental"],
+    naming as DisplayPrefs["noteNaming"],
+  ];
+}
+
+function characterize(): Snapshot {
+  const names: NamesByKey = {};
+  const parse: ParseByKey = {};
   for (const id of MAIN_SYSTEMS) {
     const system = TUNINGS[id];
     for (const accidental of ACCIDENTALS) {
@@ -142,7 +185,7 @@ function characterize() {
     }
   }
 
-  const otherEdoNames = {};
+  const otherEdoNames: Snapshot["otherEdoNames"] = {};
   for (const edo of EDOS) {
     if (edo === 12 || edo === 24) continue;
     const system = systemFor(edo);
@@ -151,7 +194,7 @@ function characterize() {
     );
   }
 
-  const chordPcs = {};
+  const chordPcs: ChordPcsByEdo = {};
   for (const edo of EDOS) {
     chordPcs[edo] = Object.fromEntries(
       CHORD_TYPES.map((type) => [
@@ -169,16 +212,16 @@ function characterize() {
     systemId,
     pcs,
   }));
-  const baselineScales = {};
+  const baselineScales: Snapshot["baselineScales"] = {};
   for (const edo of EDOS) {
     baselineScales[edo] = scalesForSystem(`${edo}-TET`, edo).map(
       ({ label, pcs }) => ({ label, pcs }),
     );
   }
 
-  const detection = {};
+  const detection: Snapshot["detection"] = {};
   for (const edo of [12, 24]) {
-    const nameForPc = (pc) =>
+    const nameForPc = (pc: number) =>
       nameForPcWithDisplayAccidentals(TUNINGS[`${edo}-TET`], pc, "sharp");
     for (const type of CHORD_TYPES) {
       for (let root = 0; root < edo; root += 1) {
@@ -210,9 +253,19 @@ function characterize() {
 }
 
 // Values for EDOs other than 12/24 that differ from the fixture.
-function edoDiffs(current, recorded) {
-  const diffs = [];
-  for (const section of ["otherEdoNames", "chordPcs", "baselineScales"]) {
+function edoDiffs(current: Snapshot, recorded: Snapshot) {
+  const diffs: {
+    section: EdoSection;
+    edo: string;
+    before: string;
+    after: string;
+  }[] = [];
+  const sections: EdoSection[] = [
+    "otherEdoNames",
+    "chordPcs",
+    "baselineScales",
+  ];
+  for (const section of sections) {
     for (const [edo, value] of Object.entries(current[section])) {
       if (edo === "12" || edo === "24") continue;
       const before = JSON.stringify(recorded[section][edo]);
@@ -225,10 +278,10 @@ function edoDiffs(current, recorded) {
 
 // Every name that parsed before must still parse to the same pitch class
 // (the parser may accept more names now).
-function reparse(recordedParse) {
+function reparse(recordedParse: ParseByKey): ParseByKey {
   return Object.fromEntries(
     Object.entries(recordedParse).map(([key, entries]) => {
-      const [id, accidental, naming] = key.split("/");
+      const [id, accidental, naming] = splitNamesKey(key);
       const system = TUNINGS[id];
       const map = buildNameToPcMap(system, naming, accidental);
       return [
@@ -244,8 +297,8 @@ function reparse(recordedParse) {
   );
 }
 
-function main12And24(snapshot) {
-  const pick = (obj, keep) =>
+function main12And24(snapshot: Snapshot) {
+  const pick = <T>(obj: Record<string, T>, keep: (key: string) => boolean) =>
     Object.fromEntries(Object.entries(obj).filter(([k]) => keep(k)));
   return {
     names: snapshot.names,
@@ -254,25 +307,24 @@ function main12And24(snapshot) {
   };
 }
 
-function applyAllowedChanges(recorded) {
+const readFixture = () =>
+  JSON.parse(fs.readFileSync(FIXTURE, "utf8")) as Snapshot;
+
+function applyAllowedChanges(recorded: Snapshot): Snapshot {
   const copy = structuredClone(recorded);
-  for (const [path, value] of ALLOWED_CHANGES) {
-    const keys = [...path];
-    const last = keys.pop();
-    let target = copy;
-    for (const k of keys) target = target[k];
-    target[last] = value;
+  for (const [[section, key, index], value] of ALLOWED_CHANGES) {
+    copy[section][key][index] = value;
   }
   return copy;
 }
 
-test("theory outputs for 12- and 24-TET are unchanged", () => {
+void test("theory outputs for 12- and 24-TET are unchanged", () => {
   const current = characterize();
   if (env.CHARACTERIZE_UPDATE) {
     fs.writeFileSync(FIXTURE, `${JSON.stringify(current, null, 1)}\n`);
     return;
   }
-  const recorded = JSON.parse(fs.readFileSync(FIXTURE, "utf8"));
+  const recorded = readFixture();
   const allowed = applyAllowedChanges(recorded);
   const expected = main12And24({
     ...allowed,
@@ -282,7 +334,7 @@ test("theory outputs for 12- and 24-TET are unchanged", () => {
     ...current,
     parse: reparse(recorded.parse),
   });
-  for (const section of Object.keys(expected)) {
+  for (const section of Object.keys(expected) as (keyof typeof expected)[]) {
     assert.deepEqual(actual[section], expected[section], section);
   }
 });
@@ -292,8 +344,8 @@ test("theory outputs for 12- and 24-TET are unchanged", () => {
 // the chord type a match loads into the controls is its symbol: recorded
 // gv types map through migrateChordType, and chords gv didn't have ("-")
 // may now be loadable. The added quartal triad (7sus4no5) is one more match.
-test("12- and 24-TET chord detection is unchanged (D5)", () => {
-  const recorded = JSON.parse(fs.readFileSync(FIXTURE, "utf8")).detection;
+void test("12- and 24-TET chord detection is unchanged (D5)", () => {
+  const recorded = readFixture().detection;
   const current = characterize().detection;
   for (const [key, matches] of Object.entries(recorded)) {
     const now = current[key].filter((m) => !m.includes("7sus4no5"));
@@ -328,8 +380,8 @@ const D4_CHANGED = {
   "24TET Neutral Pentatonic": "no maqam or makam source",
 };
 
-test("12- and 24-TET scales survive under their migrated labels", () => {
-  const recorded = JSON.parse(fs.readFileSync(FIXTURE, "utf8"));
+void test("12- and 24-TET scales survive under their migrated labels", () => {
+  const recorded = readFixture();
   for (const { label, systemId, pcs } of recorded.scales) {
     if (label in D4_CHANGED) continue;
     const edo = systemId === "24-TET" ? 24 : 12;
@@ -342,11 +394,11 @@ test("12- and 24-TET scales survive under their migrated labels", () => {
 
 // Not a failure: D1 allows other EDOs to change. Run with
 // CHARACTERIZE_REPORT=<file> to write the full before/after list.
-test("changes in other EDOs are reported", (t) => {
+void test("changes in other EDOs are reported", (t) => {
   if (env.CHARACTERIZE_UPDATE) return;
-  const recorded = JSON.parse(fs.readFileSync(FIXTURE, "utf8"));
+  const recorded = readFixture();
   const diffs = edoDiffs(characterize(), recorded);
-  const bySection = {};
+  const bySection: Partial<Record<EdoSection, number>> = {};
   for (const { section } of diffs) {
     bySection[section] = (bySection[section] ?? 0) + 1;
   }

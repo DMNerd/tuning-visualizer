@@ -8,7 +8,7 @@ import {
 } from "@shared/lib/fretLabels";
 
 // ───────────────── 12‑TET (baseline) ─────────────────
-test("12-TET integers only across styles", () => {
+void test("12-TET integers only across styles", () => {
   const seqDefault = sampleLabels(0, 13, 12, {});
   const seqLetters = sampleLabels(0, 13, 12, {
     microStyle: MICRO_LABEL_STYLES.Letters,
@@ -34,7 +34,7 @@ test("12-TET integers only across styles", () => {
 });
 
 // ───────────────── 24‑TET (12×k systems) ─────────────────
-test("24-TET letters/accidentals/fractions + integer hits", () => {
+void test("24-TET letters/accidentals/fractions + integer hits", () => {
   assert.equal(
     buildFretLabel(0, 24, { microStyle: MICRO_LABEL_STYLES.Letters }),
     "0",
@@ -99,7 +99,7 @@ test("24-TET letters/accidentals/fractions + integer hits", () => {
 });
 
 // ───────────────── 36‑TET (12×k with k=3) ─────────────────
-test("36-TET letters and accidentals show two distinct micro steps; fractions compact", () => {
+void test("36-TET letters and accidentals show two distinct micro steps; fractions compact", () => {
   assert.equal(
     buildFretLabel(1, 36, { microStyle: MICRO_LABEL_STYLES.Letters }),
     "0a",
@@ -147,7 +147,7 @@ test("36-TET letters and accidentals show two distinct micro steps; fractions co
 });
 
 // ───────────────── N‑TET (non‑multiple of 12) ─────────────────
-test("19-TET fractions (unicode slash) and accidental fallback", () => {
+void test("19-TET fractions (unicode slash) and accidental fallback", () => {
   assert.equal(
     buildFretLabel(1, 19, { microStyle: MICRO_LABEL_STYLES.Fractions }),
     "0+¹²⁄₁₉",
@@ -161,7 +161,7 @@ test("19-TET fractions (unicode slash) and accidental fallback", () => {
   );
 });
 
-test("19-TET letters use rounded per-semitone buckets", () => {
+void test("19-TET letters use rounded per-semitone buckets", () => {
   assert.equal(
     buildFretLabel(1, 19, { microStyle: MICRO_LABEL_STYLES.Letters }),
     "0a",
@@ -173,7 +173,7 @@ test("19-TET letters use rounded per-semitone buckets", () => {
 });
 
 // ───────────────── Sanity ─────────────────
-test("Accidental option is ignored in non-accidental styles", () => {
+void test("Accidental option is ignored in non-accidental styles", () => {
   assert.equal(
     buildFretLabel(1, 24, {
       microStyle: MICRO_LABEL_STYLES.Letters,

@@ -29,21 +29,33 @@ function clearAppOwnedStorageKeys() {
   }
 }
 
-function clearPersistedStoreStorage(store) {
+type ResettableStore = {
+  getState: () => unknown;
+  persist?: { clearStorage?: () => void };
+};
+
+function runStoreReset(store: ResettableStore, action: string) {
+  const state = store.getState();
+  if (!state || typeof state !== "object") return;
+  const reset: unknown = (state as Record<string, unknown>)[action];
+  if (typeof reset === "function") reset.call(state);
+}
+
+function clearPersistedStoreStorage(store: ResettableStore) {
   if (!store?.persist?.clearStorage) return;
   store.persist.clearStorage();
 }
 
 export function resetAllStores() {
-  useDisplayPrefsStore.getState().resetPrefs?.();
-  useMetronomePrefsStore.getState().resetPrefs?.();
-  useMetronomeEngineStore.getState().resetPlaybackState?.();
-  useInstrumentCoreStore.getState().resetCore?.();
-  useInstrumentWorkflowStore.getState().resetWorkflow?.();
-  useTheoryStore.getState().resetTheory?.();
-  useThemeStore.getState().resetTheme?.();
-  useTrainingRoutineStore.getState().resetTrainingRoutines?.();
-  useFavoritesStore.getState().resetFavorites?.();
+  runStoreReset(useDisplayPrefsStore, "resetPrefs");
+  runStoreReset(useMetronomePrefsStore, "resetPrefs");
+  runStoreReset(useMetronomeEngineStore, "resetPlaybackState");
+  runStoreReset(useInstrumentCoreStore, "resetCore");
+  runStoreReset(useInstrumentWorkflowStore, "resetWorkflow");
+  runStoreReset(useTheoryStore, "resetTheory");
+  runStoreReset(useThemeStore, "resetTheme");
+  runStoreReset(useTrainingRoutineStore, "resetTrainingRoutines");
+  runStoreReset(useFavoritesStore, "resetFavorites");
 
   clearPersistedStoreStorage(useDisplayPrefsStore);
   clearPersistedStoreStorage(useMetronomePrefsStore);

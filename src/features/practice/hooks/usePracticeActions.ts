@@ -1,5 +1,25 @@
 import { useCallback, useMemo, useRef } from "react";
 import { clampBpm } from "@features/practice/model/metronomeTiming";
+import type { MetronomeSetters } from "@features/practice/store/useMetronomePrefsStore";
+
+export interface UsePracticeActionsParams {
+  isPlaying: boolean;
+  startMetronome?: () => void | Promise<void>;
+  stopMetronome?: () => void;
+  setBpm?: MetronomeSetters["setBpm"];
+  randomizeNow?: () => void;
+  randomizeFromHotkey?: () => void;
+}
+
+export interface PracticeActions {
+  toggleMetronome: () => void;
+  bpmUp: () => void;
+  bpmDown: () => void;
+  tapTempo: () => void;
+  randomizeScaleNow: () => void;
+  randomizeScaleFromHotkey: () => void;
+  resetTapTempo: () => void;
+}
 
 export function usePracticeActions({
   isPlaying,
@@ -8,12 +28,12 @@ export function usePracticeActions({
   setBpm,
   randomizeNow,
   randomizeFromHotkey,
-}) {
-  const tapTempoTimesRef = useRef([]);
+}: UsePracticeActionsParams): PracticeActions {
+  const tapTempoTimesRef = useRef<number[]>([]);
 
   const toggleMetronome = useCallback(() => {
     if (isPlaying) stopMetronome?.();
-    else startMetronome?.();
+    else void startMetronome?.();
   }, [isPlaying, startMetronome, stopMetronome]);
 
   const bpmUp = useCallback(() => {
@@ -30,7 +50,7 @@ export function usePracticeActions({
     tapTempoTimesRef.current = nextTimes;
     if (nextTimes.length < 2) return;
 
-    const intervals = [];
+    const intervals: number[] = [];
     for (let i = 1; i < nextTimes.length; i += 1) {
       const interval = nextTimes[i] - nextTimes[i - 1];
       if (interval > 0) intervals.push(interval);

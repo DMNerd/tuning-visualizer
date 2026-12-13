@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { scalesForSystem } from "@domain/theory/scales";
+import { scalesForSystem, type ScaleDef } from "@domain/theory/scales";
 import { identifyScales } from "@domain/theory/scaleIdentify";
 import { chordsInScale, modesOfScale } from "@domain/theory/scaleHarmony";
 import {
@@ -11,9 +11,13 @@ import {
 
 const options12 = scalesForSystem("12-TET", 12);
 const options24 = scalesForSystem("24-TET", 24);
-const scale = (options, label) => options.find((s) => s.label === label);
+const scale = (options: ScaleDef[], label: string): ScaleDef => {
+  const found = options.find((s) => s.label === label);
+  assert.ok(found, label);
+  return found;
+};
 
-test("identifyScales lists exact matches first", () => {
+void test("identifyScales lists exact matches first", () => {
   const [best, ...rest] = identifyScales([0, 2, 4, 5, 7, 9, 11], 12, options12);
   assert.deepEqual(best, {
     rootPc: 0,
@@ -25,7 +29,7 @@ test("identifyScales lists exact matches first", () => {
   assert.ok(rest.every((match) => match.exact));
 });
 
-test("identifyScales names the notes a scale adds", () => {
+void test("identifyScales names the notes a scale adds", () => {
   // C E G B: C major adds D, F and A
   const [best] = identifyScales([0, 4, 7, 11], 12, options12);
   assert.equal(best.label, "Major");
@@ -38,7 +42,7 @@ test("identifyScales names the notes a scale adds", () => {
   assert.deepEqual(aMinor?.extraPcs, [11, 2, 5]);
 });
 
-test("identifyScales prefers seven-note scales on the first pick", () => {
+void test("identifyScales prefers seven-note scales on the first pick", () => {
   const labels = identifyScales([0, 4, 7, 11], 12, options12).map(
     ({ rootPc, label }) => `${rootPc} ${label}`,
   );
@@ -46,12 +50,12 @@ test("identifyScales prefers seven-note scales on the first pick", () => {
   assert.deepEqual(identifyScales([0, 4], 12, options12), []);
 });
 
-test("identifyScales finds maqamat in 24-EDO", () => {
+void test("identifyScales finds maqamat in 24-EDO", () => {
   const [best] = identifyScales([0, 4, 7, 10, 14, 18, 21], 24, options24);
   assert.equal(best.label, "Rast");
 });
 
-test("chordsInScale gives the chords of each degree", () => {
+void test("chordsInScale gives the chords of each degree", () => {
   const chords = chordsInScale(0, scale(options12, "Major").pcs, 12);
   assert.deepEqual(
     chords.map(({ types }) => types[0]),
@@ -60,7 +64,7 @@ test("chordsInScale gives the chords of each degree", () => {
   assert.deepEqual(chords[4].types, ["M", "7", "6"]);
 });
 
-test("modesOfScale names the other modes", () => {
+void test("modesOfScale names the other modes", () => {
   assert.deepEqual(
     modesOfScale(scale(options12, "Major"), 0, 12, options12).map(
       ({ label }) => label,
@@ -79,8 +83,8 @@ test("modesOfScale names the other modes", () => {
   );
 });
 
-test("ascendingFrequencies plays upwards in the EDO", () => {
-  const round = (freqs) => freqs.map((f) => Math.round(f * 10) / 10);
+void test("ascendingFrequencies plays upwards in the EDO", () => {
+  const round = (freqs: number[]) => freqs.map((f) => Math.round(f * 10) / 10);
   assert.deepEqual(
     round(ascendingFrequencies([0, 4, 7, 0], 12)),
     [261.6, 329.6, 392, 523.3],
@@ -91,8 +95,8 @@ test("ascendingFrequencies plays upwards in the EDO", () => {
   assert.deepEqual(round(ascendingFrequencies([9], 12, 432)), [432]);
 });
 
-test("chordFrequencies voices a chord upwards from its root", () => {
-  const round = (freqs) => freqs.map((f) => Math.round(f * 10) / 10);
+void test("chordFrequencies voices a chord upwards from its root", () => {
+  const round = (freqs: number[]) => freqs.map((f) => Math.round(f * 10) / 10);
   // G major (G B D) below middle C, root first
   assert.deepEqual(
     round(chordFrequencies(7, [2, 7, 11], 12)),
@@ -100,8 +104,8 @@ test("chordFrequencies voices a chord upwards from its root", () => {
   );
 });
 
-test("chordsInScale names each degree with a quality-aware numeral", () => {
-  const numerals = (options, label, edo) =>
+void test("chordsInScale names each degree with a quality-aware numeral", () => {
+  const numerals = (options: ScaleDef[], label: string, edo: number) =>
     chordsInScale(0, scale(options, label).pcs, edo).map((d) => d.numeral);
   assert.deepEqual(
     numerals(options12, "Major", 12),

@@ -1,99 +1,89 @@
-import { memo } from "react";
-import clsx from "clsx";
+import { memo, type ComponentType, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { FaGithub } from "react-icons/fa";
-import { FiGlobe, FiSun, FiMoon, FiMonitor } from "react-icons/fi";
-import { SUPPORTED_LANGUAGES } from "@shared/i18n";
+import { FiMonitor, FiSun } from "react-icons/fi";
 
-// Product name; not translated
-const APP_NAME = "TuningViz";
+export type ThemeMode = "auto" | "light" | "dark";
 
-function PanelHeader({ theme, setTheme /* lefty, setLefty (unused) */ }) {
-  const { t, i18n } = useTranslation();
-  const setAuto = () => setTheme("auto");
-  const setLight = () => setTheme("light");
-  const setDark = () => setTheme("dark");
+export interface PanelHeaderProps {
+  theme: ThemeMode;
+  setTheme: (theme: ThemeMode) => void;
+  children?: ReactNode;
+  search?: ReactNode;
+  actions?: ReactNode;
+}
 
-  const isAuto = theme === "auto";
-  const isLight = theme === "light";
-  const isDark = theme === "dark";
-  const appVersion = import.meta.env.DEV
-    ? "dev"
-    : `v${import.meta.env.VITE_APP_VERSION}`;
+// Brand name; not translated
+const BRAND_LEAD = "Tuning";
+const BRAND_ACCENT = "Viz";
+
+const NEXT_THEME: Record<ThemeMode, ThemeMode> = {
+  auto: "light",
+  light: "dark",
+  dark: "auto",
+};
+
+const THEME_LABEL_KEYS = {
+  auto: "header.themeAuto",
+  light: "header.themeLight",
+  dark: "header.themeDark",
+} as const satisfies Record<ThemeMode, string>;
+
+function MoonIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+    </svg>
+  );
+}
+
+const THEME_ICONS: Record<ThemeMode, ComponentType<{ className?: string }>> = {
+  auto: FiMonitor,
+  light: FiSun,
+  dark: MoonIcon,
+};
+
+function PanelHeader({
+  theme,
+  setTheme,
+  children,
+  search,
+  actions,
+}: PanelHeaderProps) {
+  const { t } = useTranslation();
+  const ThemeIcon = THEME_ICONS[theme];
+  const themeLabel = `${t("header.themeGroup")}: ${t(THEME_LABEL_KEYS[theme])}`;
 
   return (
-    <div className="tv-header">
-      <h1 className="tv-header__title">
-        {APP_NAME} <span className="tv-header__version">{appVersion}</span>
+    <div className="flex flex-wrap items-center gap-4 px-4 py-2.5">
+      <h1 className="m-0 flex shrink-0 items-baseline font-display text-[17px] font-bold text-fg">
+        {BRAND_LEAD}
+        <span className="text-root">{BRAND_ACCENT}</span>
       </h1>
 
-      <div className="tv-header__actions">
-        <div className="tv-header__toggles">
-          {/* Theme segmented control (Auto / Light / Dark) */}
-          <div
-            className="tv-theme"
-            role="group"
-            aria-label={t("header.themeGroup")}
-          >
-            <button
-              type="button"
-              className={clsx("tv-theme__option", { "is-active": isAuto })}
-              aria-pressed={isAuto}
-              onClick={setAuto}
-              title={t("header.themeAutoTitle")}
-            >
-              <FiMonitor aria-hidden="true" />
-              <span className="tv-theme__label">{t("header.themeAuto")}</span>
-            </button>
-            <button
-              type="button"
-              className={clsx("tv-theme__option", { "is-active": isLight })}
-              aria-pressed={isLight}
-              onClick={setLight}
-              title={t("header.themeLightTitle")}
-            >
-              <FiSun aria-hidden="true" />
-              <span className="tv-theme__label">{t("header.themeLight")}</span>
-            </button>
-            <button
-              type="button"
-              className={clsx("tv-theme__option", { "is-active": isDark })}
-              aria-pressed={isDark}
-              onClick={setDark}
-              title={t("header.themeDarkTitle")}
-            >
-              <FiMoon aria-hidden="true" />
-              <span className="tv-theme__label">{t("header.themeDark")}</span>
-            </button>
-          </div>
+      <div className="flex min-w-0 flex-[1_1_420px] items-center">
+        {children}
+      </div>
 
-          <label className="tv-language" title={t("header.language")}>
-            <FiGlobe className="tv-language__icon" aria-hidden="true" />
-            <span className="tv-u-visually-hidden">{t("header.language")}</span>
-            <select
-              className="tv-language__select"
-              value={i18n.resolvedLanguage}
-              onChange={(e) => void i18n.changeLanguage(e.target.value)}
-            >
-              {SUPPORTED_LANGUAGES.map(({ code, label }) => (
-                <option key={code} value={code} lang={code}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+      {search}
 
-        <a
-          className="tv-header__link"
-          href="https://github.com/DMNerd/tuning-visualizer"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={t("header.github")}
-          title={t("header.github")}
+      <div className="flex items-center gap-1.5">
+        {actions}
+        <button
+          type="button"
+          className="grid size-[34px] shrink-0 cursor-pointer place-items-center rounded-control border border-control-line bg-transparent p-0 text-muted transition-colors duration-200 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          aria-label={themeLabel}
+          title={themeLabel}
+          onClick={() => setTheme(NEXT_THEME[theme])}
         >
-          <FaGithub />
-        </a>
+          <ThemeIcon className="size-4" />
+        </button>
       </div>
     </div>
   );

@@ -4,11 +4,28 @@ import { immer } from "zustand/middleware/immer";
 
 import { STORAGE_KEYS } from "@shared/lib/storage/storageKeys";
 import { createGlobalStorage } from "@shared/lib/storage/scopedStorage";
+import type { Routine } from "@features/training/model/routine";
+
+export interface TrainingRoutineState {
+  routines: Routine[];
+  isHydrated: boolean;
+  setHydrated: (value?: boolean) => void;
+  upsertRoutine: (routine: Routine | null | undefined) => void;
+  renameRoutine: (id: string, name: string) => void;
+  removeRoutine: (id: string) => void;
+  resetTrainingRoutines: () => void;
+}
+
+function readPersistedRoutines(persisted: unknown): Routine[] {
+  if (!persisted || typeof persisted !== "object") return [];
+  const { routines } = persisted as { routines?: unknown };
+  return Array.isArray(routines) ? (routines as Routine[]) : [];
+}
 
 // Uses global (unscoped) storage, not per-window-scoped storage — "My
 // Routines" is curated user data that should look identical in every tab,
 // same as the custom tuning packs in useInstrumentWorkflowStore.
-export const useTrainingRoutineStore = create(
+export const useTrainingRoutineStore = create<TrainingRoutineState>()(
   persist(
     immer((set) => ({
       routines: [],
@@ -52,7 +69,7 @@ export const useTrainingRoutineStore = create(
       partialize: (state) => ({ routines: state.routines }),
       merge: (persisted, current) => ({
         ...current,
-        routines: Array.isArray(persisted?.routines) ? persisted.routines : [],
+        routines: readPersistedRoutines(persisted),
       }),
       onRehydrateStorage: () => (state, error) => {
         if (error) return;
@@ -62,9 +79,11 @@ export const useTrainingRoutineStore = create(
   ),
 );
 
-export const selectTrainingRoutinesList = (state) => state.routines;
-export const selectTrainingRoutinesIsHydrated = (state) => state.isHydrated;
-export const selectTrainingRoutinesActions = (state) => ({
+export const selectTrainingRoutinesList = (state: TrainingRoutineState) =>
+  state.routines;
+export const selectTrainingRoutinesIsHydrated = (state: TrainingRoutineState) =>
+  state.isHydrated;
+export const selectTrainingRoutinesActions = (state: TrainingRoutineState) => ({
   upsertRoutine: state.upsertRoutine,
   renameRoutine: state.renameRoutine,
   removeRoutine: state.removeRoutine,

@@ -1,7 +1,39 @@
-import { useCallback, useState } from "react";
+import {
+  useCallback,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "@shared/i18n";
 import { clamp } from "@shared/lib/math";
+
+export interface CommitNumberFieldParams {
+  rawOverride?: number;
+  textValue: string;
+  min: number;
+  max: number;
+  setError: (message: string) => void;
+  setText: (text: string) => void;
+  onSubmit: (value: number) => void;
+}
+
+export interface NumberFieldParams {
+  value: number;
+  min: number;
+  max: number;
+  onSubmit: (value: number) => void;
+}
+
+export interface NumberFieldState {
+  text: string;
+  error: string;
+  onChange: (e: ChangeEvent<HTMLInputElement>) => void;
+  onBlur: () => void;
+  onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
+  placeholder: string;
+  helpText: string;
+}
 
 export function commitNumberField({
   rawOverride,
@@ -11,7 +43,7 @@ export function commitNumberField({
   setError,
   setText,
   onSubmit,
-}) {
+}: CommitNumberFieldParams) {
   const raw =
     typeof rawOverride === "number" ? rawOverride : parseInt(textValue, 10);
 
@@ -31,7 +63,12 @@ export function commitNumberField({
   return true;
 }
 
-export function useNumberField({ value, min, max, onSubmit }) {
+export function useNumberField({
+  value,
+  min,
+  max,
+  onSubmit,
+}: NumberFieldParams): NumberFieldState {
   const { t } = useTranslation();
   const [text, setText] = useState(String(value));
   const [error, setError] = useState("");
@@ -44,7 +81,7 @@ export function useNumberField({ value, min, max, onSubmit }) {
   }
 
   const commit = useCallback(
-    (rawOverride) =>
+    (rawOverride?: number) =>
       commitNumberField({
         rawOverride,
         textValue: text,
@@ -66,7 +103,7 @@ export function useNumberField({ value, min, max, onSubmit }) {
   }, [commit, revert]);
 
   const onKeyDown = useCallback(
-    (e) => {
+    (e: KeyboardEvent<HTMLInputElement>) => {
       if (e.key === "Enter") commit();
       if (e.key === "Escape") {
         revert();
@@ -77,7 +114,7 @@ export function useNumberField({ value, min, max, onSubmit }) {
     [commit, revert],
   );
 
-  const onChange = useCallback((e) => {
+  const onChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
     setText(e.target.value);
   }, []);
 

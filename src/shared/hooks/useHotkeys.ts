@@ -10,11 +10,13 @@ import {
 } from "@shared/config/appDefaults";
 import { createShortcutHandler } from "@shared/hooks/hotkeyHandler";
 import { buildShortcutTableFromRefs } from "@shared/hooks/hotkeysTable";
+import type { HotkeysLiveState } from "@shared/hooks/hotkeys.types";
 
-/** @typedef {import("@shared/hooks/hotkeys.types").HotkeysLiveState} HotkeysLiveState */
-/** @typedef {import("@shared/hooks/hotkeys.types").HotkeysLiveRef} HotkeysLiveRef */
+export interface UseHotkeysOptions extends HotkeysLiveState {
+  LABEL_VALUES?: HotkeysLiveState["labelValues"];
+}
 
-export function useHotkeys(options) {
+export function useHotkeys(options: UseHotkeysOptions) {
   const {
     toggleFs,
     setDisplayPrefs,
@@ -25,6 +27,7 @@ export function useHotkeys(options) {
     strings,
     frets,
     onShowCheatsheet,
+    onOpenPalette,
     minStrings = STR_MIN,
     maxStrings = STR_MAX,
     minFrets = FRETS_MIN,
@@ -42,8 +45,7 @@ export function useHotkeys(options) {
     [options.labelValues, options.LABEL_VALUES],
   );
 
-  /** @type {HotkeysLiveState} */
-  const initialLive = {
+  const initialLive: HotkeysLiveState = {
     toggleFs,
     setDisplayPrefs,
     setFrets,
@@ -53,6 +55,7 @@ export function useHotkeys(options) {
     strings,
     frets,
     onShowCheatsheet,
+    onOpenPalette,
     minStrings,
     maxStrings,
     minFrets,
@@ -66,7 +69,6 @@ export function useHotkeys(options) {
     enabled,
   };
 
-  /** @type {HotkeysLiveRef} */
   const liveRef = useRef(initialLive);
 
   useEffect(() => {
@@ -80,6 +82,7 @@ export function useHotkeys(options) {
       strings,
       frets,
       onShowCheatsheet,
+      onOpenPalette,
       minStrings,
       maxStrings,
       minFrets,
@@ -104,6 +107,7 @@ export function useHotkeys(options) {
     minFrets,
     minStrings,
     onCreateCustomPack,
+    onOpenPalette,
     onRandomizeScale,
     onShowCheatsheet,
     practiceActions,
@@ -122,7 +126,7 @@ export function useHotkeys(options) {
     [shortcuts],
   );
   const onKey = useCallback(
-    (event) => {
+    (event: KeyboardEvent) => {
       if (!liveRef.current.enabled) return;
       shortcutHandler(event);
     },

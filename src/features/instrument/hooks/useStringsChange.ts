@@ -1,14 +1,25 @@
 import { useCallback } from "react";
+import type { ValueOrUpdater } from "@shared/lib/applyValueOrUpdaterOnDraft";
 
-export function useStringsChange({ setStrings, setTuning, defaultForCount }) {
-  const arraysEqual = (a, b) =>
+export type StringsChangeInput = {
+  setStrings: (strings: number) => void;
+  setTuning: (valueOrUpdater: ValueOrUpdater<string[]>) => void;
+  defaultForCount: (count: number) => string[];
+};
+
+export function useStringsChange({
+  setStrings,
+  setTuning,
+  defaultForCount,
+}: StringsChangeInput): (nextCount: number) => void {
+  const arraysEqual = (a: unknown, b: unknown) =>
     Array.isArray(a) &&
     Array.isArray(b) &&
     a.length === b.length &&
     a.every((v, i) => v === b[i]);
 
   return useCallback(
-    (nextCount) => {
+    (nextCount: number) => {
       setStrings(nextCount);
 
       setTuning((draft) => {

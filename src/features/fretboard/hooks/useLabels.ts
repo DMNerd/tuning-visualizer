@@ -1,8 +1,31 @@
 import { useMemo, useCallback } from "react";
 import { intervalLabel } from "@domain/theory/tonalAdapter";
+import type { DisplayPrefs } from "@shared/config/appDefaults";
+
+export type LabelMode = DisplayPrefs["show"];
+
+export interface LabelOption {
+  value: LabelMode;
+  labelKey: string;
+}
+
+export interface LabelsInput {
+  mode: LabelMode;
+  system: { divisions: number };
+  rootIx: number;
+  degreeForPc: (pc: number) => number | null;
+  nameForPc: (pc: number) => string;
+  accidental?: DisplayPrefs["accidental"];
+}
+
+export interface Labels {
+  labelFor: (pc: number, fret: number) => string;
+  intervalOf: (pc: number) => string;
+  LABEL_OPTIONS: LabelOption[];
+}
 
 // `labelKey` is a translation key; render it with t()
-export const LABEL_OPTIONS = [
+export const LABEL_OPTIONS: LabelOption[] = [
   { value: "names", labelKey: "display.labelNames" },
   { value: "degrees", labelKey: "display.labelDegrees" },
   { value: "intervals", labelKey: "display.labelIntervals" },
@@ -13,19 +36,25 @@ export const LABEL_OPTIONS = [
 
 export const LABEL_VALUES = LABEL_OPTIONS.map((o) => o.value);
 
-function makeIntervalFormatter(system, rootIx) {
+function makeIntervalFormatter(system: { divisions: number }, rootIx: number) {
   const N = system.divisions;
-  return (pc) => intervalLabel((((pc - rootIx) % N) + N) % N, N);
+  return (pc: number) => intervalLabel((((pc - rootIx) % N) + N) % N, N);
 }
 
-export function useLabels({ mode, system, rootIx, degreeForPc, nameForPc }) {
+export function useLabels({
+  mode,
+  system,
+  rootIx,
+  degreeForPc,
+  nameForPc,
+}: LabelsInput): Labels {
   const intervalOf = useMemo(
     () => makeIntervalFormatter(system, rootIx),
     [system, rootIx],
   );
 
   const labelFor = useCallback(
-    (pc, fret) => {
+    (pc: number, fret: number) => {
       switch (mode) {
         case "off":
           return "";

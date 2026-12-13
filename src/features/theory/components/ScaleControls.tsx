@@ -1,317 +1,194 @@
 import { useId, useMemo } from "react";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
-import { FiShuffle, FiRotateCcw } from "react-icons/fi";
-import {
-  ascendingFrequencies,
-  chordFrequencies,
-} from "@domain/theory/playback";
-import { buildChordPCsFromPc } from "@domain/theory/chords";
-import { playTones } from "@shared/lib/audio/tonePlayer";
-import Section from "@shared/ui/Section";
 import { memoWithKeys } from "@shared/lib/memo";
 import ScalePicker from "@features/theory/components/ScalePicker";
-import { RANDOMIZE_MODES } from "@features/theory/hooks/useRandomScale";
-import SegmentedRadioGroup from "@shared/ui/SegmentedRadioGroup";
+import {
+  selectFavoriteKeys,
+  useFavoritesStore,
+} from "@shared/store/useFavoritesStore";
+import { InspectorField } from "@shared/ui/Inspector";
+import { inspectorChipClass } from "@shared/ui/inspectorStyles";
+import { FOCUS_RING } from "@shared/ui/buttonStyles";
+import { scaleOptionKey } from "@features/theory/model/scaleOptionKey";
+import type { ScaleDef } from "@domain/theory/scales";
+import type { NoteAccidental } from "@features/theory/hooks/useSystemNoteNames";
 
-function ScaleControls({ state, actions, meta }) {
+export type ScaleControlsState = {
+  root: string;
+  scale: string;
+  accidental?: NoteAccidental;
+};
+
+export type ScaleControlsActions = {
+  setRoot: (root: string) => void;
+  setScale: (scale: string) => void;
+  setAccidental?: (accidental: NoteAccidental) => void;
+};
+
+export type ScaleControlsMeta = {
+  sysNames: string[];
+  scaleOptions: ScaleDef[];
+  divisions?: number;
+};
+
+export type ScaleControlsProps = {
+  state: ScaleControlsState;
+  actions: ScaleControlsActions;
+  meta: ScaleControlsMeta;
+};
+
+// Same order as the "A" hotkey.
+const ACCIDENTAL_CYCLE: readonly NoteAccidental[] = ["sharp", "flat", "both"];
+const ACCIDENTAL_LABEL_KEYS = {
+  sharp: "display.accidentalSharp",
+  flat: "display.accidentalFlat",
+  both: "display.accidentalBoth",
+} as const satisfies Record<NoteAccidental, string>;
+
+function AccidentalToggle({
+  accidental,
+  onChange,
+}: {
+  accidental: NoteAccidental;
+  onChange: (accidental: NoteAccidental) => void;
+}) {
   const { t } = useTranslation();
-  const {
-    root,
-    scale,
-    randomizeMode = RANDOMIZE_MODES.Both,
-    defaultRoot = "C",
-    defaultScale,
-  } = state;
-  const { setRoot, setScale, setRandomizeMode, onRandomize, showChord } =
-    actions;
-  const {
-    sysNames,
-    scaleOptions,
-    scaleTonePcs = [],
-    scaleToneLabels = [],
-    chordTonePcs = null,
-    scaleChords = [],
-    scaleModes = [],
-    nameForPc = (pc) => String(pc),
-    divisions = 12,
-    refFreq = 440,
-  } = meta;
-
-  const playTone = (pc) =>
-    playTones(ascendingFrequencies([pc], divisions, refFreq));
-  // loading a chord of the scale also plays it
-  const loadChord = (rootPc, type) => {
-    showChord?.(rootPc, type);
-    playTones(
-      chordFrequencies(
-        rootPc,
-        buildChordPCsFromPc(rootPc, type, divisions),
-        divisions,
-        refFreq,
-      ),
-      { together: true },
-    );
-  };
-  const chordSymbol = (rootPc, type) =>
-    `${nameForPc(rootPc)}${type === "M" ? "" : type}`;
-  // each degree's main chord (with its numeral), then the others
-  const mainChords = scaleChords.flatMap(
-    ({ degree, numeral, rootPc, types }) =>
-      types.length > 0 ? [{ degree, numeral, rootPc, type: types[0] }] : [],
+  const next =
+    ACCIDENTAL_CYCLE[
+      (ACCIDENTAL_CYCLE.indexOf(accidental) + 1) % ACCIDENTAL_CYCLE.length
+    ];
+  const on = (mode: NoteAccidental) =>
+    accidental === mode || accidental === "both"
+      ? "font-semibold text-fg"
+      : undefined;
+  return (
+    <button
+      type="button"
+      className={clsx(
+        "-my-2 inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-[6px] border-0 bg-transparent px-1.5 font-[inherit] text-[11px] text-muted hover:text-fg tablet:min-h-8",
+        FOCUS_RING,
+      )}
+      aria-label={t("theory.accidentalToggle", {
+        current: t(ACCIDENTAL_LABEL_KEYS[accidental]),
+      })}
+      title={t("theory.accidentalToggleTitle")}
+      onClick={() => onChange(next)}
+    >
+      <span className={on("sharp")}>{"♯"}</span>
+      <span aria-hidden="true">{"/"}</span>
+      <span className={on("flat")}>{"♭"}</span>
+    </button>
   );
-  const otherChords = scaleChords.flatMap(({ degree, rootPc, types }) =>
-    types.slice(1).map((type) => ({ degree, rootPc, type })),
-  );
-  const chordChip = (rootPc, type) => {
-    const symbol = chordSymbol(rootPc, type);
-    return (
-      <button
-        type="button"
-        className={clsx(
-          "tv-tone-chip",
-          "tv-tone-chip--button",
-          "tv-tone-chip--load",
-        )}
-        onClick={() => loadChord(rootPc, type)}
-        aria-label={t("theory.showChordAria", { chord: symbol })}
-      >
-        {symbol}
-      </button>
+}
+
+function ScaleControls({ state, actions, meta }: ScaleControlsProps) {
+  const { t } = useTranslation();
+  const { root, scale, accidental = "sharp" } = state;
+  const { setRoot, setScale, setAccidental } = actions;
+  const { sysNames, scaleOptions, divisions = 12 } = meta;
+
+  const favoriteKeys = useFavoritesStore(selectFavoriteKeys("scale"));
+  const favoriteScales = useMemo(() => {
+    const byKey = new Map(
+      scaleOptions.map((option) => [scaleOptionKey(option), option]),
     );
-  };
+    return favoriteKeys.flatMap((key) => {
+      const option = byKey.get(key);
+      return option ? [option] : [];
+    });
+  }, [favoriteKeys, scaleOptions]);
 
-  const resolvedDefaultScale = useMemo(() => {
-    if (
-      defaultScale &&
-      Array.isArray(scaleOptions) &&
-      scaleOptions.some((option) => option.label === defaultScale)
-    ) {
-      return defaultScale;
-    }
-
-    return scaleOptions?.[0]?.label ?? "";
-  }, [defaultScale, scaleOptions]);
-
-  const resetDefaults = () => {
-    setRoot(defaultRoot);
-    if (resolvedDefaultScale) setScale(resolvedDefaultScale);
-  };
-
-  const rootInputId = useId();
   const rootLabelId = useId();
   const scaleInputId = useId();
   const scaleLabelId = useId();
-  const scaleTonesLabelId = useId();
+  const isMicro = divisions !== 12;
 
   return (
-    <Section
-      id="scale-controls"
-      title={t("theory.scaleTitle")}
-      size="sm"
-      className="tv-panel--scale-controls"
-    >
-      <div className={clsx("tv-controls", "tv-controls--scale")}>
-        <div className="tv-field">
-          <label
-            className="tv-field__label"
-            htmlFor={rootInputId}
-            id={rootLabelId}
-          >
-            {t("theory.root")}
-          </label>
-          <select
-            id={rootInputId}
-            name="root"
-            value={root}
-            onChange={(e) => setRoot(e.target.value)}
-          >
-            {sysNames.map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="tv-field">
-          <label
-            className="tv-field__label"
-            htmlFor={scaleInputId}
-            id={scaleLabelId}
-          >
-            {t("theory.scale")}
-          </label>
-          <div className="tv-controls__input-row">
-            <ScalePicker
-              id={scaleInputId}
-              aria-labelledby={scaleLabelId}
-              scale={scale}
-              setScale={setScale}
-              scaleOptions={scaleOptions}
+    <>
+      <InspectorField
+        label={t("theory.root")}
+        labelId={rootLabelId}
+        aside={
+          setAccidental ? (
+            <AccidentalToggle
+              accidental={accidental}
+              onChange={setAccidental}
             />
-            <button
-              type="button"
-              className="tv-button tv-button--icon"
-              aria-label={t("theory.randomizeAria")}
-              title={t("theory.randomize")}
-              onClick={onRandomize}
-            >
-              <FiShuffle size={16} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="tv-button tv-button--icon"
-              aria-label={t("theory.resetScaleAria")}
-              title={t("theory.resetDefault")}
-              onClick={resetDefaults}
-            >
-              <FiRotateCcw size={16} aria-hidden />
-            </button>
-          </div>
-        </div>
-
-        <div className="tv-field tv-field--scale-tones">
-          <span className="tv-field__label" id={scaleTonesLabelId}>
-            {t("theory.scaleTones")}
-          </span>
-          <div
-            className="tv-tone-list"
-            aria-label={t("theory.scaleTones")}
-            aria-labelledby={scaleTonesLabelId}
-            role="list"
-          >
-            {scaleToneLabels.map((toneLabel, index) => (
-              <div
-                // oxlint-disable-next-line react/no-array-index-key -- tones are identified by scale degree
-                key={`${scaleTonePcs[index] ?? toneLabel}-${index}`}
-                className="tv-tone-list__item"
-                role="listitem"
+          ) : null
+        }
+      >
+        <div
+          role="group"
+          aria-labelledby={rootLabelId}
+          className="grid grid-cols-6 gap-1"
+        >
+          {sysNames.map((name) => {
+            const on = name === root;
+            return (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setRoot(name)}
+                className={clsx(
+                  "h-8 min-w-0 cursor-pointer truncate rounded-[6px] px-0.5 font-mono text-[11.5px] font-semibold tablet:h-9 tablet:rounded-[7px] tablet:text-[12.5px]",
+                  FOCUS_RING,
+                  on
+                    ? "border-0 bg-root text-on-root"
+                    : "border border-control-line bg-bg text-fg hover:border-input-line",
+                )}
               >
-                <button
-                  type="button"
-                  className={clsx(
-                    "tv-tone-chip",
-                    "tv-tone-chip--button",
-                    "tv-tone-chip--load",
-                    {
-                      "tv-tone-chip--in-chord":
-                        chordTonePcs instanceof Set &&
-                        chordTonePcs.has(scaleTonePcs[index]),
-                    },
-                  )}
-                  title={t("theory.clickToPlay")}
-                  onClick={() => playTone(scaleTonePcs[index])}
-                >
-                  {toneLabel}
-                </button>
-                <span className="tv-tone-degree">{index + 1}</span>
-              </div>
-            ))}
-          </div>
+                {name}
+              </button>
+            );
+          })}
         </div>
+      </InspectorField>
 
-        {scaleModes.length > 0 ? (
-          <div className="tv-field tv-field--scale-tones">
-            <span className="tv-field__label">{t("theory.modes")}</span>
-            <div
-              className="tv-tone-list"
-              role="list"
-              aria-label={t("theory.modes")}
-            >
-              {scaleModes.map(({ rootPc, label }) => {
-                const mode = `${nameForPc(rootPc)} ${label}`;
-                return (
-                  <div
-                    key={`${rootPc}-${label}`}
-                    className="tv-tone-list__item"
-                    role="listitem"
-                  >
-                    <button
-                      type="button"
-                      className={clsx(
-                        "tv-tone-chip",
-                        "tv-tone-chip--button",
-                        "tv-tone-chip--load",
-                      )}
-                      onClick={() => {
-                        setRoot(nameForPc(rootPc));
-                        setScale(label);
-                      }}
-                      aria-label={t("theory.showModeAria", { scale: mode })}
-                    >
-                      {mode}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : null}
-
-        {mainChords.length > 0 ? (
-          <div className="tv-field tv-field--scale-tones">
-            <span className="tv-field__label">{t("theory.scaleChords")}</span>
-            <div
-              className="tv-tone-list"
-              role="list"
-              aria-label={t("theory.scaleChords")}
-            >
-              {mainChords.map(({ degree, numeral, rootPc, type }) => (
-                <div
-                  key={degree}
-                  className="tv-tone-list__item"
-                  role="listitem"
-                >
-                  {chordChip(rootPc, type)}
-                  <span className="tv-tone-degree">{numeral}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        {otherChords.length > 0 ? (
-          <div className="tv-field tv-field--scale-tones">
-            <span className="tv-field__label">
-              {t("theory.scaleChordsOther")}
-            </span>
-            <div
-              className="tv-tone-list"
-              role="list"
-              aria-label={t("theory.scaleChordsOther")}
-            >
-              {otherChords.map(({ degree, rootPc, type }) => (
-                <div
-                  key={`${degree}-${type}`}
-                  className="tv-tone-list__item"
-                  role="listitem"
-                >
-                  {chordChip(rootPc, type)}
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        <SegmentedRadioGroup
-          className="tv-field--scale-tones"
-          label={t("theory.randomize")}
-          name="scale-randomize-mode"
-          value={randomizeMode}
-          onChange={setRandomizeMode}
-          options={[
-            { value: RANDOMIZE_MODES.Both, label: t("theory.randomizeBoth") },
-            {
-              value: RANDOMIZE_MODES.ScaleOnly,
-              label: t("theory.randomizeScaleOnly"),
-            },
-            {
-              value: RANDOMIZE_MODES.KeyOnly,
-              label: t("theory.randomizeKeyOnly"),
-            },
-          ]}
+      <InspectorField
+        label={t("theory.scale")}
+        htmlFor={scaleInputId}
+        labelId={scaleLabelId}
+      >
+        <ScalePicker
+          id={scaleInputId}
+          aria-labelledby={scaleLabelId}
+          scale={scale}
+          setScale={setScale}
+          scaleOptions={scaleOptions}
         />
-      </div>
-    </Section>
+        <div className="flex flex-wrap gap-1.5">
+          <span className="self-center text-[11px] text-faint">
+            {t("theory.favoritesCaption")}
+          </span>
+          {favoriteScales.length > 0 ? (
+            favoriteScales.map((option) => {
+              const on = option.label === scale;
+              return (
+                <button
+                  key={scaleOptionKey(option)}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setScale(option.label)}
+                  className={clsx(
+                    inspectorChipClass,
+                    on && "border-accent-tint-line bg-accent-tint",
+                    isMicro ? "text-note-micro" : on && "text-note",
+                  )}
+                >
+                  {option.label}
+                </button>
+              );
+            })
+          ) : (
+            <span className="self-center text-[11px] text-faint">
+              {t("theory.favoritesEmpty")}
+            </span>
+          )}
+        </div>
+      </InspectorField>
+    </>
   );
 }
 

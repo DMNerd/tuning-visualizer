@@ -1,8 +1,10 @@
 import { memo, useId, useMemo } from "react";
-import clsx from "clsx";
 import { useTranslation } from "react-i18next";
-import { chordLabel, chordTypesFor } from "@domain/theory/chords";
-import { FiRotateCcw } from "react-icons/fi";
+import {
+  chordLabel,
+  chordTypesFor,
+  isMicrotonalChordType,
+} from "@domain/theory/chords";
 import { ascendingFrequencies } from "@domain/theory/playback";
 import { playTones } from "@shared/lib/audio/tonePlayer";
 import {
@@ -12,28 +14,63 @@ import {
   setRefAndSizeEqual,
 } from "@shared/lib/memo";
 import { useScaleAndChord } from "@features/theory/hooks/useScaleAndChord";
-import { ROOT_DEFAULT, CHORD_DEFAULT } from "@shared/config/appDefaults";
 import ChordTypePicker from "@features/theory/components/ChordTypePicker";
 import {
   CapoChordField,
   ChordToneField,
 } from "@features/theory/components/ChordToneFields";
-import SegmentedRadioGroup from "@shared/ui/SegmentedRadioGroup";
 import ToggleSwitch from "@shared/ui/ToggleSwitch";
+import { InspectorField, InspectorSelect } from "@shared/ui/Inspector";
+import { inspectorHintClass } from "@shared/ui/inspectorStyles";
 import { buildCapoChordDisplay } from "@features/theory/model/chordCapoDisplay";
 import {
   buildChordTones,
   buildChordSummary,
 } from "@features/theory/model/chordToneAnalysis";
+import type { NameForPc } from "@features/theory/hooks/useSystemNoteNames";
+import type { ChordType } from "@domain/theory/chords";
 
-// Overlay mode -> [showChord, hideNonChord].
-const OVERLAY_MODE_FLAGS = {
-  off: [false, false],
-  overlay: [true, false],
-  "chord-only": [true, true],
+type FlagSetter = (value: boolean) => void;
+
+export type ChordControlsState = {
+  root: string;
+  type: ChordType;
+  showChord: boolean;
+  hideNonChord: boolean;
+  chordCapoRelative?: boolean;
+  chordIgnoresScale?: boolean;
 };
 
-function ChordControls({ state, actions, meta }) {
+export type ChordControlsActions = {
+  onRootChange: (root: string) => void;
+  onTypeChange: (type: ChordType) => void;
+  setShowChord: FlagSetter;
+  setHideNonChord: FlagSetter;
+  setChordCapoRelative?: FlagSetter;
+  setChordIgnoresScale?: FlagSetter;
+};
+
+export type ChordControlsMeta = {
+  sysNames: string[];
+  nameForPc?: NameForPc | null;
+  system: { divisions: number; refFreq?: number; id?: string };
+  rootIx?: number;
+  intervals?: number[];
+  chordTonePcs?: Set<number> | null;
+  chordRootPc?: number | null;
+  capoFret?: number;
+  originalChordRoot?: string | null;
+  transposedChordRoot?: string | null;
+  isChordTransposed?: boolean;
+};
+
+export type ChordControlsProps = {
+  state: ChordControlsState;
+  actions: ChordControlsActions;
+  meta: ChordControlsMeta;
+};
+
+function ChordControls({ state, actions, meta }: ChordControlsProps) {
   const { t } = useTranslation();
   const {
     root,
@@ -42,8 +79,6 @@ function ChordControls({ state, actions, meta }) {
     hideNonChord,
     chordCapoRelative = false,
     chordIgnoresScale = false,
-    defaultRoot = ROOT_DEFAULT,
-    defaultType = CHORD_DEFAULT,
   } = state;
   const {
     onRootChange,
@@ -60,23 +95,12 @@ function ChordControls({ state, actions, meta }) {
     rootIx,
     intervals,
     chordTonePcs,
-    chordOverlayPcs,
     chordRootPc,
     capoFret = 0,
     originalChordRoot = root,
     transposedChordRoot = root,
     isChordTransposed = false,
-    chordFit = null,
   } = meta;
-
-  const resetDefaults = () => {
-    onRootChange(defaultRoot);
-    onTypeChange(defaultType);
-    setShowChord(false);
-    setHideNonChord(false);
-    setChordCapoRelative?.(false);
-    setChordIgnoresScale?.(false);
-  };
 
   const divisions = system?.divisions ?? 12;
 
@@ -130,14 +154,15 @@ function ChordControls({ state, actions, meta }) {
   );
 
   const rootInputId = useId();
-  const rootLabelId = useId();
   const typeInputId = useId();
   const typeLabelId = useId();
   const capoRelativeId = useId();
   const ignoresScaleId = useId();
+  const showChordId = useId();
+  const chordOnlyId = useId();
   const chordTypeLabel = chordLabels[type] ?? chordLabel(type, divisions);
 
-  const playTone = (pc) =>
+  const playTone = (pc: number) =>
     playTones(ascendingFrequencies([pc], divisions, system?.refFreq));
   const capoChordDisplay = buildCapoChordDisplay({
     chordCapoRelative,
@@ -150,69 +175,89 @@ function ChordControls({ state, actions, meta }) {
     t,
   });
 
-  const chordOverlayMode = !showChord
-    ? "off"
-    : hideNonChord
-      ? "chord-only"
-      : "overlay";
+  const pickRoot = (next: string) => {
+    onRootChange(next);
+    setShowChord(true);
+  };
+  const pickType = (next: ChordType) => {
+    onTypeChange(next);
+    setShowChord(true);
+  };
+  const chordOnly = showChord && hideNonChord;
+  const hasMicrotonalTypes = chordTypes.some(isMicrotonalChordType);
 
   return (
-    <div className={clsx("tv-controls", "tv-controls--chord")}>
-      <div className="tv-controls__grid--two">
-        <div className="tv-field">
-          <label
-            className="tv-field__label"
-            htmlFor={rootInputId}
-            id={rootLabelId}
-          >
-            {t("theory.root")}
-          </label>
-          <select
+    <>
+      <ToggleSwitch
+        id={showChordId}
+        name="show-chord"
+        checked={showChord}
+        onChange={(e) => {
+          setShowChord(e.target.checked);
+          if (!e.target.checked) setHideNonChord(false);
+        }}
+      >
+        {t("theory.showOverlay")}
+      </ToggleSwitch>
+
+      <InspectorField
+        id="chord-controls"
+        label={t("theory.chordOverlay")}
+        htmlFor={typeInputId}
+        labelId={typeLabelId}
+      >
+        <div className="grid grid-cols-[72px_minmax(0,1fr)] gap-1.5">
+          <InspectorSelect
             id={rootInputId}
             name="chord-root"
             value={root}
-            aria-labelledby={rootLabelId}
-            onChange={(e) => onRootChange(e.target.value)}
+            aria-label={t("theory.chordRoot")}
+            onChange={(e) => pickRoot(e.target.value)}
+            centered
           >
             {sysNames.map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
             ))}
-          </select>
+          </InspectorSelect>
+          <ChordTypePicker
+            id={typeInputId}
+            chordTypes={chordTypes}
+            labels={chordLabels}
+            selectedType={type}
+            onSelect={pickType}
+            ariaLabelledBy={typeLabelId}
+          />
         </div>
+        {hasMicrotonalTypes ? (
+          <span className={inspectorHintClass}>{t("theory.typesHint")}</span>
+        ) : null}
+      </InspectorField>
 
-        <div className="tv-field">
-          <label
-            className="tv-field__label"
-            htmlFor={typeInputId}
-            id={typeLabelId}
-          >
-            {t("theory.chordType")}
-          </label>
-          <div className="tv-controls__input-row">
-            <ChordTypePicker
-              id={typeInputId}
-              chordTypes={chordTypes}
-              labels={chordLabels}
-              selectedType={type}
-              onSelect={onTypeChange}
-              ariaLabelledBy={typeLabelId}
-            />
-            <button
-              type="button"
-              className="tv-button tv-button--icon"
-              aria-label={t("theory.resetChordAria")}
-              title={t("theory.resetDefault")}
-              onClick={resetDefaults}
-            >
-              <FiRotateCcw size={16} aria-hidden />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="tv-field">
+      <div className="flex min-w-0 flex-col">
+        <ToggleSwitch
+          id={chordOnlyId}
+          name="chord-tones-only"
+          checked={chordOnly}
+          onChange={(e) => {
+            if (e.target.checked) setShowChord(true);
+            setHideNonChord(e.target.checked);
+          }}
+        >
+          {t("theory.showChordTonesOnly")}
+        </ToggleSwitch>
+        <ToggleSwitch
+          id={ignoresScaleId}
+          name="chord-ignores-scale"
+          checked={Boolean(chordIgnoresScale)}
+          disabled={!chordOnly}
+          onChange={(e) => setChordIgnoresScale?.(e.target.checked)}
+        >
+          <span title={t("theory.ignoresScaleHelp")}>
+            {t("theory.ignoresScale")}
+          </span>
+        </ToggleSwitch>
         <ToggleSwitch
           id={capoRelativeId}
           name="chord-capo-relative"
@@ -221,61 +266,17 @@ function ChordControls({ state, actions, meta }) {
         >
           {t("theory.capoRelative")}
         </ToggleSwitch>
-        <small className="tv-field__help">{capoChordDisplay.helpText}</small>
+        <span className={inspectorHintClass}>{capoChordDisplay.helpText}</span>
       </div>
-
       {chordCapoRelative ? <CapoChordField display={capoChordDisplay} /> : null}
 
       <ChordToneField
         chordTones={chordTones}
         chordSummary={chordSummary}
         showChord={showChord}
-        chordOverlayPcs={chordOverlayPcs}
         onPlayTone={playTone}
       />
-
-      <SegmentedRadioGroup
-        label={t("theory.chordOverlay")}
-        name="chord-overlay-mode"
-        value={chordOverlayMode}
-        onChange={(mode) => {
-          const [nextShowChord, nextHideNonChord] =
-            OVERLAY_MODE_FLAGS[mode] ?? OVERLAY_MODE_FLAGS["chord-only"];
-          setShowChord(nextShowChord);
-          setHideNonChord(nextHideNonChord);
-        }}
-        options={[
-          { value: "off", label: t("common.off") },
-          { value: "overlay", label: t("theory.overlay") },
-          { value: "chord-only", label: t("theory.chordTonesOnly") },
-        ]}
-      />
-      {chordOverlayMode === "chord-only" ? (
-        <div className="tv-field">
-          <ToggleSwitch
-            id={ignoresScaleId}
-            name="chord-ignores-scale"
-            checked={Boolean(chordIgnoresScale)}
-            onChange={(e) => setChordIgnoresScale?.(e.target.checked)}
-          >
-            {t("theory.ignoresScale")}
-          </ToggleSwitch>
-          <small className="tv-field__help">
-            {t("theory.ignoresScaleHelp")}
-          </small>
-        </div>
-      ) : null}
-      {chordFit?.text ? (
-        <small
-          className={clsx("tv-fit-indicator", {
-            "is-warning": chordFit.kind === "warning",
-            "is-success": chordFit.kind === "success",
-          })}
-        >
-          {chordFit.text}
-        </small>
-      ) : null}
-    </div>
+    </>
   );
 }
 
@@ -286,8 +287,6 @@ const STATE_KEYS = [
   "hideNonChord",
   "chordCapoRelative",
   "chordIgnoresScale",
-  "defaultRoot",
-  "defaultType",
 ];
 const ACTION_KEYS = [
   "onRootChange",
@@ -306,12 +305,14 @@ const META_IDENTITY_KEYS = [
   "originalChordRoot",
   "transposedChordRoot",
   "isChordTransposed",
-  "chordFit",
 ];
 
-function areChordControlsPropsEqual(prev, next) {
-  const prevMeta = prev.meta ?? {};
-  const nextMeta = next.meta ?? {};
+function areChordControlsPropsEqual(
+  prev: ChordControlsProps,
+  next: ChordControlsProps,
+) {
+  const prevMeta: Partial<ChordControlsMeta> = prev.meta ?? {};
+  const nextMeta: Partial<ChordControlsMeta> = next.meta ?? {};
   return (
     keysIdentical(prev.state, next.state, STATE_KEYS) &&
     keysIdentical(prev.actions, next.actions, ACTION_KEYS) &&
@@ -319,8 +320,7 @@ function areChordControlsPropsEqual(prev, next) {
     objectRefAndKeyEqual(prevMeta.system, nextMeta.system, "id") &&
     objectRefAndKeyEqual(prevMeta.system, nextMeta.system, "divisions") &&
     arrayRefAndLengthEqual(prevMeta.intervals, nextMeta.intervals) &&
-    setRefAndSizeEqual(prevMeta.chordTonePcs, nextMeta.chordTonePcs) &&
-    setRefAndSizeEqual(prevMeta.chordOverlayPcs, nextMeta.chordOverlayPcs)
+    setRefAndSizeEqual(prevMeta.chordTonePcs, nextMeta.chordTonePcs)
   );
 }
 

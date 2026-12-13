@@ -5,7 +5,11 @@ import {
   PRESET_TUNINGS,
   DEFAULT_PRESET_NAME,
 } from "@domain/presets/presetState";
-import { STR_FACTORY, SYSTEM_DEFAULT } from "@shared/config/appDefaults";
+import {
+  STR_FACTORY,
+  SYSTEM_DEFAULT,
+  type DisplayPrefs,
+} from "@shared/config/appDefaults";
 import { generateId } from "@shared/lib/generateId";
 import {
   ROUTINE_BEATS_DEFAULT,
@@ -18,6 +22,13 @@ export type RoutineStartBlock = {
   strings: number;
   presetName: string;
   beats: number;
+};
+
+export type RoutineLiveDefaults = Partial<
+  Pick<RoutineStartBlock, "systemId" | "strings" | "presetName">
+> & {
+  accidental?: DisplayPrefs["accidental"];
+  noteNaming?: DisplayPrefs["noteNaming"];
 };
 
 export type RoutineScaleBlock = {
@@ -53,8 +64,8 @@ export function resolveScaleOptionsForSystem(
 export function nameForRootPc(
   systemId: string,
   rootPc: number,
-  accidental: string = "sharp",
-  noteNaming: string = "english",
+  accidental: DisplayPrefs["accidental"] = "sharp",
+  noteNaming: DisplayPrefs["noteNaming"] = "english",
 ): string {
   const system = TUNINGS[systemId];
   return system

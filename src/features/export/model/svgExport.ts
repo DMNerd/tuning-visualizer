@@ -122,9 +122,12 @@ export function printFretboard(
     });
 
     img.onload = () => {
+      const returnFocus = document.activeElement;
       iframe.contentWindow?.focus();
       setTimeout(() => {
         iframe.contentWindow?.print();
+        // Hand focus back so the open Share dialog keeps its keyboard handling.
+        if (returnFocus instanceof HTMLElement) returnFocus.focus();
         setTimeout(cleanup, 10000);
       }, 0);
     };

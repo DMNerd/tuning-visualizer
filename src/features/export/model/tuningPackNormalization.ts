@@ -10,10 +10,35 @@ import {
   findSystemByEdo,
   getSystemLabel,
 } from "@domain/theory/tuning";
-import { pcToName } from "@domain/theory/tonalAdapter";
+import { pcToName, type Accidental } from "@domain/theory/tonalAdapter";
 import i18n from "@shared/i18n";
 
 const TEMPLATE_NOTES = ["E4", "B3", "G3", "D3"];
+
+export type PackEditorMode = "create" | "edit";
+
+export interface EditorPack {
+  name: string;
+  system: { edo: number };
+  tuning: { strings: unknown[] };
+  meta: Record<string, unknown>;
+  spelling?: string;
+}
+
+export interface EditorPackLike {
+  name?: unknown;
+  system?: { edo?: unknown } | null;
+  tuning?: { strings?: unknown } | null;
+  meta?: Record<string, unknown> | null;
+  spelling?: unknown;
+}
+
+export interface NoteOptionsForPack {
+  noteOptions: string[];
+  systemLabel: string;
+}
+
+const ACCIDENTALS: readonly Accidental[] = ["sharp", "flat"];
 
 // Labels are translated when the template is built, not at import time
 function templateStrings() {
@@ -23,7 +48,11 @@ function templateStrings() {
   }));
 }
 
-export function pushUnique(list, seen, value) {
+export function pushUnique(
+  list: string[],
+  seen: Set<string>,
+  value: unknown,
+): void {
   if (typeof value !== "string") return;
   const normalized = value.trim();
   if (!normalized.length || seen.has(normalized)) return;
@@ -31,27 +60,37 @@ export function pushUnique(list, seen, value) {
   list.push(normalized);
 }
 
-export function clonePack(pack) {
+export function clonePack<T>(pack: T): T | null {
   if (!pack) return null;
   if (typeof structuredClone === "function") {
     return structuredClone(pack);
   }
-  return JSON.parse(JSON.stringify(pack));
+  return JSON.parse(JSON.stringify(pack)) as T;
 }
 
-export function getSeedSnapshot(pack, mode) {
+export function getSeedSnapshot(
+  pack: unknown,
+  mode: PackEditorMode,
+): EditorPack {
   const source = clonePack(pack);
   return mode === "create" ? buildTemplatePack(source) : ensurePack(source);
 }
 
-export function isTuningNoteNode({ key, path }) {
+export function isTuningNoteNode({
+  key,
+  path,
+}: {
+  key: unknown;
+  path: unknown;
+}): boolean {
   if (key !== "note" || !Array.isArray(path)) return false;
-  if (path.length < 3) return false;
+  const segments: readonly unknown[] = path;
+  if (segments.length < 3) return false;
 
-  const last = path[path.length - 1];
-  const prev = path[path.length - 2];
-  const prev2 = path[path.length - 3];
-  const prev3 = path[path.length - 4];
+  const last = segments[segments.length - 1];
+  const prev = segments[segments.length - 2];
+  const prev2 = segments[segments.length - 3];
+  const prev3 = segments[segments.length - 4];
 
   if (last === "note") {
     return (
@@ -61,11 +100,11 @@ export function isTuningNoteNode({ key, path }) {
     );
   }
 
-  return path.includes("tuning") && path.includes("strings");
+  return segments.includes("tuning") && segments.includes("strings");
 }
 
-export function ensurePack(pack) {
-  const base = {
+export function ensurePack(pack: unknown): EditorPack {
+  const base: EditorPack = {
     name: "",
     system: { edo: 12 },
     tuning: { strings: [] },
@@ -78,17 +117,20 @@ export function ensurePack(pack) {
 
   const name = typeof pack.name === "string" ? pack.name : "";
 
-  const edo = Number(pack?.system?.edo);
+  const packSystem = isPlainObject(pack.system) ? pack.system : undefined;
+  const packTuning = isPlainObject(pack.tuning) ? pack.tuning : undefined;
+
+  const edo = Number(packSystem?.edo);
   const system = Number.isFinite(edo) && edo > 0 ? { edo } : { edo: 12 };
 
-  const strings = Array.isArray(pack?.tuning?.strings)
-    ? pack.tuning.strings
+  const strings: unknown[] = Array.isArray(packTuning?.strings)
+    ? packTuning.strings
     : [];
 
   const meta = isPlainObject(pack.meta) ? pack.meta : {};
   const spelling = normalizeSpellingHint(pack.spelling);
 
-  const normalized = {
+  const normalized: EditorPack = {
     name,
     system,
     tuning: { strings },
@@ -102,7 +144,7 @@ export function ensurePack(pack) {
   return normalized;
 }
 
-export function buildTemplatePack(pack) {
+export function buildTemplatePack(pack: unknown): EditorPack {
   const base = ensurePack(pack);
   const edo = Number(base?.system?.edo);
   const normalizedEdo = Number.isFinite(edo) ? Math.max(12, edo) : 12;
@@ -114,7 +156,7 @@ export function buildTemplatePack(pack) {
   const seededStrings = strings.length >= STR_MIN ? strings : templateStrings();
   const meta = isPlainObject(base?.meta) ? base.meta : {};
 
-  const next = {
+  const next: EditorPack = {
     name: base?.name?.trim?.() || i18n.t("editor.newPackName"),
     system: { edo: normalizedEdo },
     tuning: { strings: seededStrings },
@@ -129,8 +171,10 @@ export function buildTemplatePack(pack) {
   return next;
 }
 
-export function buildNoteOptionsForPack(pack) {
-  const strings = Array.isArray(pack?.tuning?.strings)
+export function buildNoteOptionsForPack(
+  pack: EditorPackLike | null | undefined,
+): NoteOptionsForPack {
+  const strings: unknown[] = Array.isArray(pack?.tuning?.strings)
     ? pack.tuning.strings
     : [];
   const edo = Number(pack?.system?.edo);
@@ -140,13 +184,13 @@ export function buildNoteOptionsForPack(pack) {
   const system = systemMatch?.system ?? null;
   const useGermanNotation = isGermanicSpellingMarker(pack?.spelling);
   const noteNaming = useGermanNotation ? "german" : "english";
-  const seen = new Set();
-  const options = [];
+  const seen = new Set<string>();
+  const options: string[] = [];
 
   const divisions = system?.divisions ?? edo;
   if (Number.isInteger(divisions) && divisions > 0) {
     for (let pc = 0; pc < divisions; pc += 1) {
-      for (const accidental of ["sharp", "flat"]) {
+      for (const accidental of ACCIDENTALS) {
         pushUnique(
           options,
           seen,
@@ -157,7 +201,7 @@ export function buildNoteOptionsForPack(pack) {
   }
 
   strings.forEach((entry) => {
-    pushUnique(options, seen, entry?.note);
+    pushUnique(options, seen, isPlainObject(entry) ? entry.note : undefined);
   });
 
   const systemLabel = getSystemLabel({
@@ -169,8 +213,11 @@ export function buildNoteOptionsForPack(pack) {
   return { noteOptions: options, systemLabel };
 }
 
-export function togglePackSpelling(pack, defaultSpelling = "de-h/b") {
-  const base = isPlainObject(pack) ? { ...pack } : {};
+export function togglePackSpelling(
+  pack: unknown,
+  defaultSpelling = "de-h/b",
+): Record<string, unknown> {
+  const base: Record<string, unknown> = isPlainObject(pack) ? { ...pack } : {};
   const activeSpelling = normalizeSpellingHint(base.spelling);
   if (activeSpelling) {
     delete base.spelling;

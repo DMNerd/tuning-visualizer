@@ -10,7 +10,12 @@ import {
 import { CHORD_DEFAULT, ROOT_DEFAULT } from "@shared/config/appDefaults";
 import { resolveCapoRelativeChordRootPc } from "@domain/theory/capoChords";
 
-import { useSystemNoteNames } from "@features/theory/hooks/useSystemNoteNames";
+import {
+  useSystemNoteNames,
+  type NoteAccidental,
+  type NoteNaming,
+  type TuningSystem,
+} from "@features/theory/hooks/useSystemNoteNames";
 import { buildTheoryDomainReturn } from "@shared/lib/domainReturnBuilders";
 import {
   useTheoryStore,
@@ -27,9 +32,36 @@ import {
   selectTheoryScale,
   selectTheoryShowChord,
   selectTheorySystemId,
+  type TheoryState,
 } from "@features/theory/store/useTheoryStore";
 
-const selectTheoryDomainStore = (state) => ({
+export interface TheoryDomainOptions {
+  tunings: Record<string, TuningSystem>;
+  defaultSystemId: string;
+  defaultRoot?: string | null;
+  accidental: NoteAccidental;
+  noteNaming: NoteNaming;
+  defaultScale?: string | null;
+}
+
+export interface NoteSelectEvent {
+  type?: string;
+  button?: number;
+  preventDefault?: () => void;
+}
+
+export interface NoteSelectionContext {
+  capoFret?: number;
+}
+
+export type HandleSelectNote = (
+  pc: number,
+  providedName?: string | null,
+  event?: NoteSelectEvent | null,
+  selectionContext?: NoteSelectionContext | null,
+) => void;
+
+const selectTheoryDomainStore = (state: TheoryState) => ({
   systemId: selectTheorySystemId(state),
   root: selectTheoryRoot(state),
   scale: selectTheoryScale(state),
@@ -52,7 +84,7 @@ export function useTheoryDomain({
   accidental,
   noteNaming,
   defaultScale,
-}) {
+}: TheoryDomainOptions) {
   const theoryStore = useTheoryStore(useShallow(selectTheoryDomainStore));
   const {
     systemId,
@@ -132,7 +164,7 @@ export function useTheoryDomain({
 
   useEffect(() => {
     if (!scaleOptions.length) return;
-    const isOffered = (label) =>
+    const isOffered = (label: string) =>
       scaleOptions.some((candidate) => candidate.label === label);
     if (isOffered(scale)) return;
     // A label saved by an older version may have been renamed
@@ -175,7 +207,7 @@ export function useTheoryDomain({
     clearPickedPcs();
   }, [system.divisions, clearPickedPcs]);
 
-  const handleSelectNote = useCallback(
+  const handleSelectNote = useCallback<HandleSelectNote>(
     (pc, providedName, event, selectionContext = {}) => {
       const isChordRootSelection =
         event?.type === "contextmenu" || event?.button === 2;

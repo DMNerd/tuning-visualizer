@@ -10,19 +10,19 @@ import {
   migrateChordType,
 } from "@domain/theory/chords";
 
-const sort = (arr) => [...arr].sort((a, b) => a - b);
+const sort = (arr: Iterable<number>) => [...arr].sort((a, b) => a - b);
 
-test("buildChordPCsFromPc wraps pitch classes for 12-TET", () => {
+void test("buildChordPCsFromPc wraps pitch classes for 12-TET", () => {
   const pcs = buildChordPCsFromPc(10, "m", 12);
   assert.deepEqual(sort(pcs), [1, 5, 10]);
 });
 
-test("buildChordPCsFromPc wraps pitch classes for 24-TET", () => {
+void test("buildChordPCsFromPc wraps pitch classes for 24-TET", () => {
   const pcs = buildChordPCsFromPc(23, "M", 24);
   assert.deepEqual(sort(pcs), [7, 13, 23]);
 });
 
-test("chord types are the theory engine's, per EDO", () => {
+void test("chord types are the theory engine's, per EDO", () => {
   const types12 = chordTypesFor(12);
   assert.ok(types12.includes("maj7"));
   assert.ok(types12.includes("7sus4no5"));
@@ -39,7 +39,7 @@ test("chord types are the theory engine's, per EDO", () => {
   );
 });
 
-test("labels", () => {
+void test("labels", () => {
   assert.equal(chordLabel("maj7"), "Major Seventh · maj7");
   assert.equal(chordLabel("↓"), "Downmajor · ↓");
   assert.equal(chordLabel("har7", 72), "Harmonic Seventh · har7");
@@ -47,7 +47,7 @@ test("labels", () => {
   assert.equal(chordLabel("Madd9"), "Madd9");
 });
 
-test("microtonal chords sound as their 12-TET stand-in where not offered", () => {
+void test("microtonal chords sound as their 12-TET stand-in where not offered", () => {
   assert.ok(isMicrotonalChordType("↓"));
   assert.ok(isMicrotonalChordType("har7"));
   assert.ok(!isMicrotonalChordType("m7"));
@@ -60,7 +60,7 @@ test("microtonal chords sound as their 12-TET stand-in where not offered", () =>
   assert.deepEqual(sort(buildChordPCsFromPc(0, "~", 12)), [0, 4, 7]);
 });
 
-test("migrateChordType maps gv's old chord types", () => {
+void test("migrateChordType maps gv's old chord types", () => {
   assert.equal(migrateChordType("maj"), "M");
   assert.equal(migrateChordType("neut7"), "↓,7");
   // the engine's older symbols

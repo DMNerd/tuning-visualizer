@@ -1,4 +1,5 @@
 import { clamp } from "@shared/lib/math";
+import type { MicroLabelStyle } from "@shared/lib/fretLabels";
 
 /* =========================
    Instrument bounds & factories
@@ -55,7 +56,7 @@ export const DISPLAY_DEFAULTS = {
   colorByShape: false,
   accidental: "sharp" as "sharp" | "flat" | "both",
   noteNaming: "english" as "english" | "german",
-  microLabelStyle: "letters" as "letters" | "unicode" | "none",
+  microLabelStyle: "letters" as MicroLabelStyle,
 };
 
 export const METRONOME_DEFAULTS = {
@@ -69,3 +70,6 @@ export const METRONOME_DEFAULTS = {
   timedPracticeEnabled: false,
   practiceDurationMinutes: 10,
 };
+
+export type DisplayPrefs = typeof DISPLAY_DEFAULTS;
+export type MetronomePrefs = typeof METRONOME_DEFAULTS;

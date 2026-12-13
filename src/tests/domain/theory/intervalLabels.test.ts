@@ -3,17 +3,17 @@ import assert from "node:assert/strict";
 
 import { edoInfo, intervalLabel } from "@domain/theory/tonalAdapter";
 
-const labels = (edo) =>
+const labels = (edo: number) =>
   Array.from({ length: edo }, (_, steps) => intervalLabel(steps, edo));
 
-test("12-TET interval labels are unchanged", () => {
+void test("12-TET interval labels are unchanged", () => {
   assert.deepEqual(
     labels(12),
     "P1 m2 M2 m3 M3 P4 TT P5 m6 M6 m7 M7".split(" "),
   );
 });
 
-test("other EDOs name every step, quality first", () => {
+void test("other EDOs name every step, quality first", () => {
   // 24-EDO: the neutral third is a mid third (Kite's notation)
   assert.equal(intervalLabel(7, 24), "~3");
   // a perfect interval with arrows has no quality: a step below the octave
@@ -23,7 +23,7 @@ test("other EDOs name every step, quality first", () => {
   assert.ok(labels(19).every((label) => !/[↑↓]/.test(label)));
 });
 
-test("edoInfo describes the EDO's fifth and sharp", () => {
+void test("edoInfo describes the EDO's fifth and sharp", () => {
   assert.deepEqual(edoInfo(24), {
     fifthSteps: 14,
     fifthCents: 700,

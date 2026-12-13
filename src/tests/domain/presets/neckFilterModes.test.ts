@@ -19,7 +19,7 @@ import {
 } from "@domain/presets/neckFilterModes";
 import { normalizePresetMeta } from "@domain/meta/meta";
 
-test("KG filter applies to 24-EDO 6-string non-fretless boards", () => {
+void test("KG filter applies to 24-EDO 6-string non-fretless boards", () => {
   const input = { notePlacement: "betweenFrets" };
   const output = applyNeckFilterModeToBoardMeta(input, {
     mode: NECK_FILTER_MODES.KG,
@@ -33,7 +33,7 @@ test("KG filter applies to 24-EDO 6-string non-fretless boards", () => {
   });
 });
 
-test("KG filter does not override fretless board meta", () => {
+void test("KG filter does not override fretless board meta", () => {
   const fretlessBoard = { fretStyle: "dotted", notePlacement: "onFret" };
 
   assert.equal(isFretlessBoardMeta(fretlessBoard), true);
@@ -56,7 +56,7 @@ test("KG filter does not override fretless board meta", () => {
   assert.deepEqual(output, fretlessBoard);
 });
 
-test("KG filter metadata can be detected from board hidden frets", () => {
+void test("KG filter metadata can be detected from board hidden frets", () => {
   assert.equal(
     hasKgNeckFilterMeta({
       hiddenFrets: [23, 15, 1, 19, 5, 11],
@@ -66,7 +66,7 @@ test("KG filter metadata can be detected from board hidden frets", () => {
   assert.equal(hasKgNeckFilterMeta({ hiddenFrets: [1, 5] }), false);
 });
 
-test("disabling KG filter strips KG hidden-fret metadata from board meta", () => {
+void test("disabling KG filter strips KG hidden-fret metadata from board meta", () => {
   const output = applyNeckFilterModeToBoardMeta(
     { notePlacement: "betweenFrets", hiddenFrets: [...KG_NECK_HIDDEN_FRETS] },
     {
@@ -79,7 +79,7 @@ test("disabling KG filter strips KG hidden-fret metadata from board meta", () =>
   assert.deepEqual(output, { notePlacement: "betweenFrets" });
 });
 
-test("KG filter gate respects system constraints", () => {
+void test("KG filter gate respects system constraints", () => {
   const enabled = false;
   assert.equal(
     shouldApplyNeckFilterMode({
@@ -112,7 +112,7 @@ test("KG filter gate respects system constraints", () => {
   );
 });
 
-test("mode applicability keeps none/fretless enabled and kg gated", () => {
+void test("mode applicability keeps none/fretless enabled and kg gated", () => {
   assert.equal(
     shouldApplyNeckFilterMode({
       mode: NECK_FILTER_MODES.NONE,
@@ -139,10 +139,9 @@ test("mode applicability keeps none/fretless enabled and kg gated", () => {
   );
 });
 
-test("registry modes expose applicable/apply contracts", () => {
-  const modeDefs = Array.isArray(NECK_FILTER_MODE_DEFS)
-    ? NECK_FILTER_MODE_DEFS
-    : [];
+void test("registry modes expose applicable/apply contracts", () => {
+  const modeDefs: readonly (typeof NECK_FILTER_MODE_DEFS)[number][] =
+    Array.isArray(NECK_FILTER_MODE_DEFS) ? NECK_FILTER_MODE_DEFS : [];
   assert.equal(modeDefs.length >= 3, true);
 
   modeDefs.forEach((def) => {
@@ -159,7 +158,7 @@ test("registry modes expose applicable/apply contracts", () => {
   });
 });
 
-test("mode registry exposes UI options with context-aware disabled state", () => {
+void test("mode registry exposes UI options with context-aware disabled state", () => {
   const options12 = getNeckFilterOptions({ edo: 12, boardMeta: null });
   const options24 = getNeckFilterOptions({ edo: 24, boardMeta: null });
 
@@ -181,7 +180,7 @@ test("mode registry exposes UI options with context-aware disabled state", () =>
   );
 });
 
-test("preset mode detection respects registry precedence order", () => {
+void test("preset mode detection respects registry precedence order", () => {
   const detected = detectNeckFilterModeFromPreset({
     hiddenFrets: [...KG_NECK_HIDDEN_FRETS],
     ...FRETLESS_BOARD_META,
@@ -190,7 +189,7 @@ test("preset mode detection respects registry precedence order", () => {
   assert.equal(detected, NECK_FILTER_MODES.KG);
 });
 
-test("preset mode intent prefers explicit board.neckFilterMode over inferred patterns", () => {
+void test("preset mode intent prefers explicit board.neckFilterMode over inferred patterns", () => {
   const resolved = resolveNeckFilterModeIntentFromBoardMeta({
     neckFilterMode: "fretless",
     hiddenFrets: [...KG_NECK_HIDDEN_FRETS],
@@ -198,14 +197,14 @@ test("preset mode intent prefers explicit board.neckFilterMode over inferred pat
   assert.equal(resolved, NECK_FILTER_MODES.FRETLESS);
 });
 
-test("preset mode intent falls back to legacy structural detection when explicit mode is absent", () => {
+void test("preset mode intent falls back to legacy structural detection when explicit mode is absent", () => {
   const resolved = resolveNeckFilterModeIntentFromBoardMeta({
     hiddenFrets: [...KG_NECK_HIDDEN_FRETS],
   });
   assert.equal(resolved, NECK_FILTER_MODES.KG);
 });
 
-test("fretless neck-filter mode applies dotted on-fret board style", () => {
+void test("fretless neck-filter mode applies dotted on-fret board style", () => {
   const output = applyNeckFilterModeToBoardMeta(
     { hiddenFrets: [...KG_NECK_HIDDEN_FRETS], marker: "keep" },
     {
@@ -221,7 +220,7 @@ test("fretless neck-filter mode applies dotted on-fret board style", () => {
   });
 });
 
-test("fretless mode always forces notePlacement onFret", () => {
+void test("fretless mode always forces notePlacement onFret", () => {
   const output = applyNeckFilterModeToBoardMeta(
     { notePlacement: "between", neckFilterMode: "fretless" },
     {
@@ -234,7 +233,7 @@ test("fretless mode always forces notePlacement onFret", () => {
   assert.equal(output?.notePlacement, "onFret");
 });
 
-test("selecting a fretless preset resolves neck filter mode to fretless in 24-TET", () => {
+void test("selecting a fretless preset resolves neck filter mode to fretless in 24-TET", () => {
   const resolved = resolvePresetNeckFilterMode({
     presetMode: NECK_FILTER_MODES.FRETLESS,
     syncFromPresetMeta: true,
@@ -246,7 +245,7 @@ test("selecting a fretless preset resolves neck filter mode to fretless in 24-TE
   assert.equal(resolved, NECK_FILTER_MODES.FRETLESS);
 });
 
-test("selecting a fretless preset resolves neck filter mode to fretless outside 24-TET", () => {
+void test("selecting a fretless preset resolves neck filter mode to fretless outside 24-TET", () => {
   const resolved = resolvePresetNeckFilterMode({
     presetMode: NECK_FILTER_MODES.FRETLESS,
     syncFromPresetMeta: true,
@@ -258,7 +257,7 @@ test("selecting a fretless preset resolves neck filter mode to fretless outside 
   assert.equal(resolved, NECK_FILTER_MODES.FRETLESS);
 });
 
-test("selecting a preset without meta drops a mode the previous preset applied", () => {
+void test("selecting a preset without meta drops a mode the previous preset applied", () => {
   const resolved = resolvePresetNeckFilterMode({
     presetMode: null,
     syncFromPresetMeta: true,
@@ -271,7 +270,7 @@ test("selecting a preset without meta drops a mode the previous preset applied",
   assert.equal(resolved, NECK_FILTER_MODES.NONE);
 });
 
-test("selecting a preset without meta keeps a mode the user picked by hand", () => {
+void test("selecting a preset without meta keeps a mode the user picked by hand", () => {
   const resolved = resolvePresetNeckFilterMode({
     presetMode: null,
     syncFromPresetMeta: true,
@@ -284,7 +283,7 @@ test("selecting a preset without meta keeps a mode the user picked by hand", () 
   assert.equal(resolved, NECK_FILTER_MODES.FRETLESS);
 });
 
-test("reapplying a preset keeps the current mode even if a preset applied it", () => {
+void test("reapplying a preset keeps the current mode even if a preset applied it", () => {
   const resolved = resolvePresetNeckFilterMode({
     presetMode: null,
     syncFromPresetMeta: false,
@@ -297,14 +296,14 @@ test("reapplying a preset keeps the current mode even if a preset applied it", (
   assert.equal(resolved, NECK_FILTER_MODES.FRETLESS);
 });
 
-test("preset meta normalization preserves board.neckFilterMode when valid", () => {
+void test("preset meta normalization preserves board.neckFilterMode when valid", () => {
   const normalized = normalizePresetMeta({
     board: { neckFilterMode: "fretless" },
   });
   assert.equal(normalized?.board?.neckFilterMode, "fretless");
 });
 
-test("neck filter mode utilities handle undefined/invalid values", () => {
+void test("neck filter mode utilities handle undefined/invalid values", () => {
   assert.equal(isNeckFilterMode(undefined), false);
   assert.equal(isNeckFilterMode("kg"), true);
   assert.equal(isNeckFilterMode("legacy"), false);
@@ -317,7 +316,7 @@ test("neck filter mode utilities handle undefined/invalid values", () => {
   );
 });
 
-test("registry apply helper matches direct mode def behavior", () => {
+void test("registry apply helper matches direct mode def behavior", () => {
   const fromHelper = applyNeckFilterModeToBoardMeta(
     { notePlacement: "between" },
     { mode: NECK_FILTER_MODES.FRETLESS, edo: 24, strings: 6 },

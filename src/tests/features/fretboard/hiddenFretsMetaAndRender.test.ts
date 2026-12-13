@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import Fretboard from "@features/fretboard/components/Fretboard";
+import Fretboard, {
+  type FretboardProps,
+} from "@features/fretboard/components/Fretboard";
 import { PRESET_TUNING_META } from "@domain/presets/presets";
 import { normalizePresetMeta } from "@domain/meta/meta";
 import { TUNINGS, findSystemByEdo } from "@domain/theory/tuning";
@@ -15,7 +17,7 @@ import {
 import { buildFretLabel } from "@shared/lib/fretLabels";
 import "@shared/i18n";
 
-const BASE_FRETBOARD_PROPS = {
+const BASE_FRETBOARD_PROPS: FretboardProps = {
   strings: 1,
   frets: 3,
   tuning: ["E"],
@@ -41,12 +43,12 @@ const BASE_FRETBOARD_PROPS = {
   onSetCapo: () => {},
 };
 
-const renderFretboard = (props) =>
+const renderFretboard = (props: Partial<FretboardProps>) =>
   renderToStaticMarkup(
     React.createElement(Fretboard, { ...BASE_FRETBOARD_PROPS, ...props }),
   );
 
-test("King Gizzard 24-TET preset meta includes hidden fret board config", () => {
+void test("King Gizzard 24-TET preset meta includes hidden fret board config", () => {
   const meta = PRESET_TUNING_META["24-TET"]?.[6]?.["King Gizzard (C#F#C#F#BE)"];
   assert.ok(meta?.board, "expected board metadata for King Gizzard preset");
 
@@ -54,7 +56,7 @@ test("King Gizzard 24-TET preset meta includes hidden fret board config", () => 
   assert.deepEqual(hiddenFrets, [1, 5, 11, 15, 19, 23]);
 });
 
-test("24-TET visibility keeps requested added micro frets and excludes filtered ones", () => {
+void test("24-TET visibility keeps requested added micro frets and excludes filtered ones", () => {
   const hidden = new Set(
     PRESET_TUNING_META["24-TET"]?.[6]?.["King Gizzard (C#F#C#F#BE)"]?.board
       ?.hiddenFrets ?? [],
@@ -80,7 +82,7 @@ test("24-TET visibility keeps requested added micro frets and excludes filtered 
   });
 });
 
-test("hidden fret filtering behavior is index-based and remains N-TET agnostic", () => {
+void test("hidden fret filtering behavior is index-based and remains N-TET agnostic", () => {
   const nineteenTet = findSystemByEdo(TUNINGS, 19)?.system;
   assert.ok(nineteenTet, "expected fallback 19-TET system to resolve");
 
@@ -93,7 +95,7 @@ test("hidden fret filtering behavior is index-based and remains N-TET agnostic",
   assert.deepEqual(visible, [0, 2, 3, 5, 6, 8]);
 });
 
-test("unit: buildRenderedFretIndices omits hidden fret indices", () => {
+void test("unit: buildRenderedFretIndices omits hidden fret indices", () => {
   const hidden = normalizeHiddenFrets([1, 3]);
   const visibleFrets = buildRenderedFretIndices(3, hidden);
 
@@ -102,7 +104,7 @@ test("unit: buildRenderedFretIndices omits hidden fret indices", () => {
   assert.deepEqual(visibleFrets, [0, 2]);
 });
 
-test("unit: hidden fret normalization drops negative indices in runtime and metadata paths", () => {
+void test("unit: hidden fret normalization drops negative indices in runtime and metadata paths", () => {
   const runtime = normalizeHiddenFrets([-3, -1, 0, 2, 2.5, "4", 5]);
   assert.deepEqual(Array.from(runtime.values()), [0, 2, 5]);
 
@@ -118,7 +120,7 @@ test("unit: hidden fret normalization drops negative indices in runtime and meta
   assert.deepEqual(normalizedMeta?.board?.hiddenFrets, [0, 4, 7]);
 });
 
-test("unit: resolveVisibleCapoFret falls back to nearest visible fret when capo is hidden", () => {
+void test("unit: resolveVisibleCapoFret falls back to nearest visible fret when capo is hidden", () => {
   const visibleFrets = [0, 2, 4, 5];
 
   assert.equal(resolveVisibleCapoFret(2, visibleFrets), 2);
@@ -127,9 +129,9 @@ test("unit: resolveVisibleCapoFret falls back to nearest visible fret when capo 
   assert.equal(resolveVisibleCapoFret(-10, visibleFrets), 0);
 });
 
-test("unit: reconcileCapoState normalizes hidden input capo values", () => {
-  const calls = [];
-  const onSetCapo = (value) => calls.push(value);
+void test("unit: reconcileCapoState normalizes hidden input capo values", () => {
+  const calls: number[] = [];
+  const onSetCapo = (value: number) => calls.push(value);
 
   const didNormalize = reconcileCapoState(3, 2, onSetCapo);
   assert.equal(didNormalize, true);
@@ -140,7 +142,7 @@ test("unit: reconcileCapoState normalizes hidden input capo values", () => {
   assert.deepEqual(calls, [2]);
 });
 
-test("integration: Fretboard render excludes hidden-fret wires, markers, and note artifacts", () => {
+void test("integration: Fretboard render excludes hidden-fret wires, markers, and note artifacts", () => {
   const markup = renderFretboard({ boardMeta: { hiddenFrets: [1, 3] } });
 
   const fretWireCount = (
@@ -161,7 +163,7 @@ test("integration: Fretboard render excludes hidden-fret wires, markers, and not
   assert.doesNotMatch(markup, />1<|>3</);
 });
 
-test("integration: hidden capo fret is remapped to a visible fallback", () => {
+void test("integration: hidden capo fret is remapped to a visible fallback", () => {
   const hiddenCapoMarkup = renderFretboard({
     boardMeta: { hiddenFrets: [1, 3] },
     capoFret: 3,
@@ -192,8 +194,8 @@ test("integration: hidden capo fret is remapped to a visible fallback", () => {
   );
 });
 
-test("integration: colorByShape applies multiple palette colors across the neck", () => {
-  const sharedProps = {
+void test("integration: colorByShape applies multiple palette colors across the neck", () => {
+  const sharedProps: Partial<FretboardProps> = {
     strings: 6,
     frets: 24,
     tuning: ["E", "B", "G", "D", "A", "E"],
@@ -204,7 +206,7 @@ test("integration: colorByShape applies multiple palette colors across the neck"
   const shapeMarkup = renderFretboard({ ...sharedProps, colorByShape: true });
   const plainMarkup = renderFretboard({ ...sharedProps, colorByShape: false });
 
-  const fillsFromMarkup = (markup) =>
+  const fillsFromMarkup = (markup: string) =>
     Array.from(
       markup.matchAll(/<circle data-note-pc="[^"]+"[^>]*fill="([^"]+)"/g),
     ).map((match) => match[1]);
@@ -225,7 +227,7 @@ test("integration: colorByShape applies multiple palette colors across the neck"
   );
 });
 
-test("integration: micro fret marker abbreviations preserve multi-part identity cues", () => {
+void test("integration: micro fret marker abbreviations preserve multi-part identity cues", () => {
   const nineteenTet = findSystemByEdo(TUNINGS, 19)?.system;
   assert.ok(nineteenTet, "expected 19-TET system to resolve");
 
@@ -256,7 +258,7 @@ test("integration: micro fret marker abbreviations preserve multi-part identity 
   });
 });
 
-test("integration: dense marker overlap hides non-capo labels while preserving capo marker", () => {
+void test("integration: dense marker overlap hides non-capo labels while preserving capo marker", () => {
   const nineteenTet = findSystemByEdo(TUNINGS, 19)?.system;
   assert.ok(nineteenTet, "expected 19-TET system to resolve");
 
@@ -287,7 +289,7 @@ test("integration: dense marker overlap hides non-capo labels while preserving c
   assert.ok(markup.includes(`>${capoLabel}<`));
 });
 
-test("integration: both accidental mode uses split note rendering for enharmonics", () => {
+void test("integration: both accidental mode uses split note rendering for enharmonics", () => {
   const markup = renderFretboard({
     frets: 2,
     tuning: ["F"],

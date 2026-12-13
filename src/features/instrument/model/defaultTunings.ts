@@ -1,24 +1,47 @@
-import { normalizePresetMeta } from "@domain/meta/meta";
+import {
+  normalizePresetMeta,
+  type BoardMeta,
+  type StringMeta,
+} from "@domain/meta/meta";
 import { isPlainObject } from "@shared/lib/object";
+import { isReadonlyArray } from "@shared/lib/isReadonlyArray";
 
 // Resolution of a (systemId, string count)'s default tuning from the user's
 // saved defaults, the per-system factory table, and the 12-TET table.
 
-function isNonEmptyArray(value) {
+type NormalizedPresetMeta = NonNullable<ReturnType<typeof normalizePresetMeta>>;
+
+export type DefaultTuningTable = Readonly<
+  Partial<Record<string, Readonly<Partial<Record<number, readonly string[]>>>>>
+>;
+
+export type SavedDefaultEntry = {
+  tuning: string[];
+  meta?: NormalizedPresetMeta;
+};
+
+export type NormalizedSavedEntry = {
+  tuning: readonly string[] | null;
+  meta: NormalizedPresetMeta | null;
+};
+
+function isNonEmptyArray<T>(
+  value: readonly T[] | null | undefined,
+): value is readonly T[] {
   return Array.isArray(value) && value.length > 0;
 }
 
-export function defaultTuningKey(systemId, strings) {
+export function defaultTuningKey(systemId: string, strings: number): string {
   return `${systemId}:${strings}`;
 }
 
 // Saved entries are either a bare tuning array (legacy) or { tuning, meta }.
-export function normalizeSavedEntry(raw) {
-  if (Array.isArray(raw)) {
+export function normalizeSavedEntry(raw: unknown): NormalizedSavedEntry {
+  if (isReadonlyArray<string>(raw)) {
     return { tuning: raw, meta: null };
   }
   if (isPlainObject(raw)) {
-    const tuning = Array.isArray(raw.tuning) ? raw.tuning : null;
+    const tuning = isReadonlyArray<string>(raw.tuning) ? raw.tuning : null;
     const meta = normalizePresetMeta(raw.meta, { stringMetaFormat: "array" });
     if (isNonEmptyArray(tuning)) {
       return { tuning, meta };
@@ -27,17 +50,17 @@ export function normalizeSavedEntry(raw) {
   return { tuning: null, meta: null };
 }
 
-function copyOrEmpty(tuning) {
-  return Array.isArray(tuning) ? tuning.slice() : [];
+function copyOrEmpty(tuning: readonly string[] | null | undefined): string[] {
+  return isReadonlyArray<string>(tuning) ? tuning.slice() : [];
 }
 
 // System table, then the user's saved tuning, then the 12-TET table.
 export function resolveFactoryDefault(
-  defaultTunings,
-  systemId,
-  strings,
-  saved,
-) {
+  defaultTunings: DefaultTuningTable | null | undefined,
+  systemId: string,
+  strings: number,
+  saved: readonly string[] | null,
+): string[] {
   const systemDefaults = defaultTunings?.[systemId]?.[strings];
   if (isNonEmptyArray(systemDefaults)) return systemDefaults.slice();
   if (isNonEmptyArray(saved)) return saved.slice();
@@ -54,7 +77,13 @@ export function resolveDefaultForCount({
   systemId,
   count,
   tuning,
-}) {
+}: {
+  userDefaultTuningMap: Readonly<Record<string, unknown>> | null | undefined;
+  defaultTunings: DefaultTuningTable | null | undefined;
+  systemId: string;
+  count: number;
+  tuning: readonly string[] | null | undefined;
+}): string[] {
   const saved = normalizeSavedEntry(
     userDefaultTuningMap?.[defaultTuningKey(systemId, count)],
   ).tuning;
@@ -63,11 +92,15 @@ export function resolveDefaultForCount({
   if (isNonEmptyArray(systemDefaults)) return systemDefaults.slice();
   const fallbackDefaults = defaultTunings?.["12-TET"]?.[count];
   if (isNonEmptyArray(fallbackDefaults)) return fallbackDefaults.slice();
-  if (Array.isArray(tuning) && tuning.length === count) return tuning.slice();
+  if (isReadonlyArray<string>(tuning) && tuning.length === count)
+    return tuning.slice();
   return [];
 }
 
-export function isSameTuning(tuning, reference) {
+export function isSameTuning(
+  tuning: readonly string[],
+  reference: readonly string[] | null | undefined,
+): boolean {
   return (
     Array.isArray(reference) &&
     tuning.length === reference.length &&
@@ -75,7 +108,11 @@ export function isSameTuning(tuning, reference) {
   );
 }
 
-export function buildSavedDefaultEntry(tuning, stringMeta, boardMeta) {
+export function buildSavedDefaultEntry(
+  tuning: readonly string[] | null | undefined,
+  stringMeta: StringMeta[] | null | undefined,
+  boardMeta: BoardMeta | null | undefined,
+): SavedDefaultEntry {
   const metaInput = {
     ...(isNonEmptyArray(stringMeta) ? { stringMeta } : {}),
     ...(isPlainObject(boardMeta) ? { board: boardMeta } : {}),

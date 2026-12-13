@@ -1,11 +1,13 @@
 import { isPlainObject } from "@shared/lib/object";
 import { trimmedString } from "@shared/lib/strings";
+import type { TuningString } from "@features/export/model/tuningIO";
+import type { CustomTuningPack } from "@features/instrument/store/useInstrumentWorkflowStore";
 
-function isFiniteNumber(value) {
+function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function flattenOnce(arr) {
+function flattenOnce(arr: unknown[]): unknown[] {
   if (!Array.isArray(arr)) return arr;
   return arr.some(Array.isArray) ? arr.flat() : arr;
 }
@@ -17,9 +19,9 @@ const LEGACY_STRING_KEYS = [
   "tokens",
   "pitches",
   "values",
-];
+] as const;
 
-function findLegacyStringSource(value) {
+function findLegacyStringSource(value: unknown): unknown[] | null {
   if (Array.isArray(value)) return flattenOnce(value);
   if (!isPlainObject(value)) return null;
 
@@ -29,21 +31,26 @@ function findLegacyStringSource(value) {
     return flattenOnce(tuning.strings);
   }
 
-  const key = LEGACY_STRING_KEYS.find((k) => Array.isArray(value[k]));
-  if (key) return flattenOnce(value[key]);
+  for (const key of LEGACY_STRING_KEYS) {
+    const candidate = value[key];
+    if (Array.isArray(candidate)) return flattenOnce(candidate);
+  }
 
   for (const wrapper of ["data", "payload"]) {
-    const resolved = value[wrapper] && findLegacyStringSource(value[wrapper]);
+    const inner = value[wrapper];
+    const resolved = inner ? findLegacyStringSource(inner) : null;
     if (resolved) return resolved;
   }
   return null;
 }
 
 // Older exports named the note field differently; first non-empty wins.
-const LEGACY_NOTE_KEYS = ["note", "token", "pitch", "value"];
+const LEGACY_NOTE_KEYS = ["note", "token", "pitch", "value"] as const;
 
-function normalizeLegacyObjectEntry(entry) {
-  const normalized = {};
+function normalizeLegacyObjectEntry(
+  entry: Record<string, unknown>,
+): TuningString | null {
+  const normalized: TuningString = {};
   if (typeof entry.label === "string") normalized.label = entry.label;
   const note = LEGACY_NOTE_KEYS.map((k) => trimmedString(entry[k])).find(
     Boolean,
@@ -57,7 +64,7 @@ function normalizeLegacyObjectEntry(entry) {
   return note || "midi" in normalized ? normalized : null;
 }
 
-function normalizeLegacyStringEntry(entry) {
+function normalizeLegacyStringEntry(entry: unknown): TuningString | null {
   if (isPlainObject(entry)) return normalizeLegacyObjectEntry(entry);
   const note = trimmedString(entry);
   if (note) return { note };
@@ -65,15 +72,18 @@ function normalizeLegacyStringEntry(entry) {
   return null;
 }
 
-function normalizeLegacyStrings(value) {
+function normalizeLegacyStrings(value: unknown): TuningString[] | null {
   const source = findLegacyStringSource(value);
   if (!Array.isArray(source) || !source.length) return null;
-  const normalized = source.map(normalizeLegacyStringEntry).filter(Boolean);
+  const normalized = source
+    .map(normalizeLegacyStringEntry)
+    .filter((entry): entry is TuningString => Boolean(entry));
   return normalized.length ? normalized : null;
 }
 
-function resolveLegacyEdo(pack) {
-  for (const candidate of [pack?.system?.edo, pack?.edo]) {
+function resolveLegacyEdo(pack: Record<string, unknown>): number | null {
+  const system = isPlainObject(pack.system) ? pack.system : undefined;
+  for (const candidate of [system?.edo, pack.edo]) {
     const edo = Number(candidate);
     if (Number.isFinite(edo) && edo > 0) return Math.trunc(edo);
   }
@@ -83,20 +93,21 @@ function resolveLegacyEdo(pack) {
 // Upgrades a persisted custom-tuning pack from older export formats (version
 // field, bare string/number tuning arrays, top-level edo). Returns the same
 // reference when nothing needed changing.
-export function upgradeLegacyPack(pack) {
+export function upgradeLegacyPack(pack: CustomTuningPack): CustomTuningPack {
   if (!isPlainObject(pack)) return pack;
 
   let changed = false;
-  const next = { ...pack };
+  const next: Record<string, unknown> = { ...pack };
 
   if ("version" in next) {
     delete next.version;
     changed = true;
   }
 
-  const existingStrings = Array.isArray(next?.tuning?.strings)
-    ? next.tuning.strings
-    : null;
+  const existingStrings =
+    isPlainObject(next.tuning) && Array.isArray(next.tuning.strings)
+      ? (next.tuning.strings as unknown[])
+      : null;
   const needsStringUpgrade =
     !existingStrings || existingStrings.some((entry) => !isPlainObject(entry));
   if (needsStringUpgrade) {
@@ -115,5 +126,5 @@ export function upgradeLegacyPack(pack) {
     changed = true;
   }
 
-  return changed ? next : pack;
+  return changed ? (next as CustomTuningPack) : pack;
 }

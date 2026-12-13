@@ -1,5 +1,6 @@
 export { default as ExportPanelContainer } from "@features/export/containers/ExportPanelContainer";
 export { default as CustomTuningModalsContainer } from "@features/export/containers/CustomTuningModalsContainer";
+export { default as ShareModalContainer } from "@features/export/containers/ShareModalContainer";
 export { useExportCustomTuningDomain } from "@features/export/hooks/useExportCustomTuningDomain";
 export {
   downloadPNG,

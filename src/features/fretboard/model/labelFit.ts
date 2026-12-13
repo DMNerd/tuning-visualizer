@@ -1,4 +1,6 @@
 import { uniq } from "@shared/lib/object";
+import type { FittedLabel, TextFit } from "@shared/lib/textFit";
+import type { DisplayPrefs } from "@shared/config/appDefaults";
 
 export const NOTE_FONT_MIN = 6;
 export const NOTE_FONT_MAX = 11.5;
@@ -8,12 +10,53 @@ export const MARKER_FONT_MIN = 6;
 export const MARKER_FONT_MAX = 11.5;
 const NOTE_TEXT_PADDING = 2;
 
+export interface FitLabelRequest {
+  sizeRange: { min: number; max: number; step: number };
+  fontWeight: number;
+  allowSingleCharFallback: boolean;
+}
+
+export interface LabelStyle {
+  fontSize: number;
+  fontWeight: number;
+}
+
+export type FitLabelFn = (
+  variants: string[],
+  maxWidth: number,
+  options: FitLabelRequest,
+) => FittedLabel | null;
+
+export type MeasureWidthFn = (label: string, style: LabelStyle) => number;
+
+export interface EstimateMinimumDotSizeInput {
+  textFit: Pick<TextFit, "measureWidth"> | null | undefined;
+  divisions: number;
+  nameForPc: ((pc: number) => string | null | undefined) | null | undefined;
+  accidental: DisplayPrefs["accidental"];
+}
+
+export interface LabelVariantOptions {
+  kind: "note" | "fret";
+  allowSingleCharFallback?: boolean;
+}
+
+export interface FitCacheKeyInput {
+  variants: readonly string[];
+  maxWidth: number;
+  minFontSize: number;
+  maxFontSize: number;
+  step: number;
+  fontWeight: number;
+  allowSingleCharFallback: boolean;
+}
+
 export function estimateMinimumDotSize({
   textFit,
   divisions,
   nameForPc,
   accidental,
-}) {
+}: EstimateMinimumDotSizeInput): number {
   if (!textFit || typeof nameForPc !== "function") return 8;
   let requiredRadius = 8;
 
@@ -49,9 +92,9 @@ export function estimateMinimumDotSize({
 }
 
 export function buildLabelVariants(
-  label,
-  { kind, allowSingleCharFallback = true },
-) {
+  label: string,
+  { kind, allowSingleCharFallback = true }: LabelVariantOptions,
+): string[] {
   const compact = label.replace(/\s+/g, "");
   const variants = [compact];
 
@@ -95,7 +138,7 @@ export function buildFitCacheKey({
   step,
   fontWeight,
   allowSingleCharFallback,
-}) {
+}: FitCacheKeyInput): string {
   return [
     variants.join("␟"),
     Number(maxWidth).toFixed(3),
@@ -107,7 +150,11 @@ export function buildFitCacheKey({
   ].join("|");
 }
 
-export function buildWidthCacheKey({ label, fontSize, fontWeight }) {
+export function buildWidthCacheKey({
+  label,
+  fontSize,
+  fontWeight,
+}: LabelStyle & { label: string }): string {
   return [
     label,
     Number(fontSize).toFixed(3),

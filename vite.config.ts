@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { readFileSync } from "node:fs";
@@ -13,9 +14,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const packageJson = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf-8"),
-);
+) as { version?: string };
 
-function resolveAppVersion() {
+function resolveAppVersion(): string {
   const packageVersion = packageJson.version;
 
   if (packageVersion && packageVersion !== "0.0.0") {
@@ -39,6 +40,7 @@ export default defineConfig(({ command, mode }) => {
   return {
     plugins: [
       react(),
+      tailwindcss(),
       VitePWA({
         registerType: "autoUpdate",
         injectRegister: "auto",
@@ -143,10 +145,6 @@ export default defineConfig(({ command, mode }) => {
 
             if (id.includes("/fuse.js/")) {
               return "search";
-            }
-
-            if (id.includes("/json-edit-react/")) {
-              return "editor";
             }
 
             if (id.includes("/react-qr-code/") || id.includes("/qr.js/")) {

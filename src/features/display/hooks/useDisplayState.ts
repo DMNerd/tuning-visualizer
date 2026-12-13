@@ -1,8 +1,13 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
+import type { DisplayPrefs } from "@shared/config/appDefaults";
 import { useToggle } from "@shared/hooks/stateHooks";
 import { useFullscreen } from "@shared/hooks/domHooks";
 import { useShallow } from "zustand/react/shallow";
 import { useTheme } from "@features/display/hooks/useTheme";
+import type {
+  EffectiveTheme,
+  ThemePreference,
+} from "@features/display/store/useThemeStore";
 import {
   useDisplayPrefsStore,
   selectDisplayHydrateWithDefaults,
@@ -10,9 +15,37 @@ import {
   selectDisplaySetPrefs,
   selectDisplayResetPrefs,
   selectDisplaySetters,
+  type DisplayPrefsState,
 } from "@features/display/store/useDisplayPrefsStore";
 
-export function useDisplayState(defaults) {
+export interface DisplayStateApi {
+  prefs: DisplayPrefsState["prefs"];
+  setPrefs: DisplayPrefsState["setPrefs"];
+  resetPrefs: DisplayPrefsState["resetPrefs"];
+  setters: DisplayPrefsState["setters"];
+}
+
+export interface ThemeStateApi {
+  value: ThemePreference;
+  setTheme: (theme: ThemePreference) => void;
+  mode: EffectiveTheme;
+}
+
+export interface StageStateApi {
+  stageRef: RefObject<HTMLDivElement | null>;
+  isFs: boolean;
+  toggleFs: ReturnType<typeof useToggle>[1];
+}
+
+export interface UseDisplayStateResult {
+  display: DisplayStateApi;
+  themeState: ThemeStateApi;
+  stage: StageStateApi;
+}
+
+export function useDisplayState(
+  defaults: DisplayPrefs | null | undefined,
+): UseDisplayStateResult {
   const {
     displayPrefs,
     setDisplayPrefs,
@@ -35,7 +68,7 @@ export function useDisplayState(defaults) {
 
   const [theme, setTheme, themeMode] = useTheme();
 
-  const stageRef = useRef(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [isFsRequested, toggleFs] = useToggle(false);
   const isFs = useFullscreen(stageRef, isFsRequested, {
     onClose: () => toggleFs(false),
@@ -48,7 +81,7 @@ export function useDisplayState(defaults) {
     return () => root.classList.remove("is-fs");
   }, [isFs]);
 
-  const display = useMemo(
+  const display = useMemo<DisplayStateApi>(
     () => ({
       prefs: displayPrefs,
       setPrefs: setDisplayPrefs,
@@ -57,11 +90,11 @@ export function useDisplayState(defaults) {
     }),
     [displayPrefs, setDisplayPrefs, resetDisplayPrefs, displaySetters],
   );
-  const themeState = useMemo(
+  const themeState = useMemo<ThemeStateApi>(
     () => ({ value: theme, setTheme, mode: themeMode }),
     [theme, setTheme, themeMode],
   );
-  const stage = useMemo(
+  const stage = useMemo<StageStateApi>(
     () => ({ stageRef, isFs, toggleFs }),
     [stageRef, isFs, toggleFs],
   );

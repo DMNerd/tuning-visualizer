@@ -11,18 +11,39 @@ const OPTION_FONT_SIZE = 13;
 // Tracks a floating list's viewport size (rAF-batched, ignoring sub-2px
 // jitter) and estimates wrapped row heights for virtualization, cached per
 // option key and width bucket.
-export default function useVirtualListSizing({
+export interface ListMeasurement {
+  width?: number;
+  height?: number;
+}
+
+export interface VirtualListSizingParams<T> {
+  options: readonly T[];
+  getOptionKey: (option: T) => unknown;
+  getOptionLabel: (option: T) => string;
+}
+
+export interface VirtualListSizing {
+  listViewportWidth: number;
+  listViewportHeight: number;
+  handleListMeasure: (measurement: ListMeasurement) => void;
+  estimateOptionHeight: (index: number) => number;
+}
+
+export default function useVirtualListSizing<T>({
   options,
   getOptionKey,
   getOptionLabel,
-}) {
+}: VirtualListSizingParams<T>): VirtualListSizing {
   const [listViewportHeight, setListViewportHeight] = useState(0);
   const [listViewportWidth, setListViewportWidth] = useState(0);
-  const measurementFrameRef = useRef(null);
-  const pendingMeasurementRef = useRef(null);
+  const measurementFrameRef = useRef<number | null>(null);
+  const pendingMeasurementRef = useRef<{
+    width: number;
+    height: number;
+  } | null>(null);
   const latestViewportRef = useRef({ width: 0, height: 0 });
   const widthBucketRef = useRef(0);
-  const rowHeightCacheRef = useRef(new Map());
+  const rowHeightCacheRef = useRef(new Map<string, number>());
   const textFit = useMemo(
     () => createTextFit({ fontFamily: OPTION_FONT_FAMILY }),
     [],
@@ -34,34 +55,37 @@ export default function useVirtualListSizing({
     Math.round(listContentWidth / WIDTH_BUCKET_SIZE) * WIDTH_BUCKET_SIZE,
   );
 
-  const applyMeasurement = useCallback((nextWidth, nextHeight) => {
-    const previous = latestViewportRef.current;
-    const hasWidthDelta =
-      Math.abs(previous.width - nextWidth) >= MEASUREMENT_DELTA_PX;
-    const hasHeightDelta =
-      Math.abs(previous.height - nextHeight) >= MEASUREMENT_DELTA_PX;
+  const applyMeasurement = useCallback(
+    (nextWidth: number, nextHeight: number) => {
+      const previous = latestViewportRef.current;
+      const hasWidthDelta =
+        Math.abs(previous.width - nextWidth) >= MEASUREMENT_DELTA_PX;
+      const hasHeightDelta =
+        Math.abs(previous.height - nextHeight) >= MEASUREMENT_DELTA_PX;
 
-    if (!hasWidthDelta && !hasHeightDelta) {
-      return;
-    }
+      if (!hasWidthDelta && !hasHeightDelta) {
+        return;
+      }
 
-    const nextViewport = {
-      width: hasWidthDelta ? nextWidth : previous.width,
-      height: hasHeightDelta ? nextHeight : previous.height,
-    };
+      const nextViewport = {
+        width: hasWidthDelta ? nextWidth : previous.width,
+        height: hasHeightDelta ? nextHeight : previous.height,
+      };
 
-    latestViewportRef.current = nextViewport;
+      latestViewportRef.current = nextViewport;
 
-    if (hasWidthDelta) {
-      setListViewportWidth(nextViewport.width);
-    }
-    if (hasHeightDelta) {
-      setListViewportHeight(nextViewport.height);
-    }
-  }, []);
+      if (hasWidthDelta) {
+        setListViewportWidth(nextViewport.width);
+      }
+      if (hasHeightDelta) {
+        setListViewportHeight(nextViewport.height);
+      }
+    },
+    [],
+  );
 
   const handleListMeasure = useCallback(
-    ({ width, height }) => {
+    ({ width, height }: ListMeasurement) => {
       pendingMeasurementRef.current = {
         width: width ?? 0,
         height: height ?? 0,
@@ -94,7 +118,7 @@ export default function useVirtualListSizing({
   );
 
   const estimateOptionHeight = useCallback(
-    (index) => {
+    (index: number) => {
       const option = options[index];
       if (!option) return DEFAULT_OPTION_HEIGHT;
 
@@ -102,7 +126,7 @@ export default function useVirtualListSizing({
       const label = getOptionLabel(option);
       if (!label) return DEFAULT_OPTION_HEIGHT;
 
-      const cacheKey = `${optionKey}|${viewportWidthBucket}|${OPTION_FONT_SIZE}|${OPTION_FONT_FAMILY}`;
+      const cacheKey = `${String(optionKey)}|${viewportWidthBucket}|${OPTION_FONT_SIZE}|${OPTION_FONT_FAMILY}`;
       const cached = rowHeightCacheRef.current.get(cacheKey);
       if (cached != null) return cached;
 

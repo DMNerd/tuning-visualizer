@@ -1,24 +1,51 @@
+import { useId } from "react";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
 import { memoWithShallowPick } from "@shared/lib/memo";
 import ToggleSwitch from "@shared/ui/ToggleSwitch";
-import NumberField from "@shared/ui/NumberField";
-import { formatRemainingTime } from "@features/practice/model/formatRemainingTime";
+import StepperField, { InlineNumberField } from "@shared/ui/StepperField";
+import { InspectorField, InspectorSelect } from "@shared/ui/Inspector";
+import { FOCUS_RING } from "@shared/ui/buttonStyles";
+import {
+  inspectorHintClass,
+  inspectorLabelClass,
+  inspectorSubgroupClass,
+} from "@shared/ui/inspectorStyles";
+import type {
+  MetronomeControlActions,
+  MetronomeControlMeta,
+  MetronomeControlState,
+} from "@features/practice/model/controlModel";
+import type {
+  MetronomeSubdivision,
+  MetronomeTimeSig,
+} from "@features/practice/model/metronomeTiming";
+
+export interface MetronomeControlsProps {
+  state: MetronomeControlState;
+  actions: MetronomeControlActions;
+  meta?: Partial<MetronomeControlMeta>;
+}
 
 const TIME_SIGNATURES = ["2/4", "3/4", "4/4", "5/4", "6/8", "7/8"];
 const SUBDIVISIONS = ["Quarter", "Eighth", "Triplet", "Sixteenth"];
 // Subdivision values are stored in prefs; only their labels are translated
-const SUBDIVISION_LABEL_KEYS = {
+const SUBDIVISION_LABEL_KEYS: Partial<Record<string, string>> = {
   Quarter: "practice.subdivisionQuarter",
   Eighth: "practice.subdivisionEighth",
   Triplet: "practice.subdivisionTriplet",
   Sixteenth: "practice.subdivisionSixteenth",
 };
 
-function MetronomeControls({ state, actions, meta }) {
+const tapButtonClass = clsx(
+  "inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-[8px] border border-control-line bg-raised px-3 font-[inherit] text-[13px] text-fg transition-colors hover:border-input-line tablet:min-h-10",
+  FOCUS_RING,
+);
+
+function MetronomeControls({ state, actions, meta }: MetronomeControlsProps) {
   const { t } = useTranslation();
+  const tapLabelId = useId();
   const {
-    isPlaying,
     bpm,
     timeSig,
     subdivision,
@@ -29,7 +56,6 @@ function MetronomeControls({ state, actions, meta }) {
     barsRemaining,
     timedPracticeEnabled,
     practiceDurationMinutes,
-    practiceSecondsRemaining,
     isRoutinePlaying,
   } = state;
 
@@ -43,7 +69,6 @@ function MetronomeControls({ state, actions, meta }) {
     setAnnounceCountInBeforeChange,
     setTimedPracticeEnabled,
     setPracticeDurationMinutes,
-    toggleMetronome,
     bpmUp,
     bpmDown,
     tapTempo,
@@ -59,114 +84,87 @@ function MetronomeControls({ state, actions, meta }) {
   const practiceDurationMax = meta?.practiceDurationMax ?? 180;
 
   return (
-    <div id="metronome-controls">
-      <div className={clsx("tv-controls", "tv-controls--metronome")}>
-        <div className="tv-controls__input-row">
+    <>
+      <div className="grid grid-cols-2 gap-2.5">
+        <StepperField
+          id="metronome-bpm"
+          label={t("practice.bpm")}
+          value={bpm}
+          min={bpmMin}
+          max={bpmMax}
+          onSubmit={setBpm}
+          onDecrement={() => bpmDown?.()}
+          onIncrement={() => bpmUp?.()}
+          decrementLabel={t("practice.bpmDown")}
+          incrementLabel={t("practice.bpmUp")}
+          hint={`${bpmMin}–${bpmMax}`}
+          disabled={isRoutinePlaying}
+        />
+        <div className="flex min-w-0 flex-col gap-2">
+          <span className={inspectorLabelClass} id={tapLabelId}>
+            {t("practice.tapTempo")}
+          </span>
           <button
             type="button"
-            className="tv-button"
-            onClick={() => toggleMetronome?.()}
-          >
-            {isPlaying ? t("practice.stop") : t("practice.start")}
-          </button>
-          <button
-            type="button"
-            className="tv-button"
+            aria-describedby={tapLabelId}
+            className={tapButtonClass}
             onClick={() => tapTempo?.()}
           >
-            {t("practice.tapTempo")}
+            {t("practice.tap")}
           </button>
         </div>
+      </div>
 
-        {isRoutinePlaying ? (
-          <div className="tv-field">
-            <small className="tv-field__hint">
-              {t("practice.routineControlled")}
-            </small>
-          </div>
-        ) : null}
+      {isRoutinePlaying ? (
+        <span className={inspectorHintClass}>
+          {t("practice.routineControlled")}
+        </span>
+      ) : null}
 
-        <div className="tv-field">
-          <label className="tv-field__label" htmlFor="metronome-bpm">
-            {t("practice.bpm")}
-          </label>
-          <div className="tv-controls__input-row tv-controls__input-row--align-input">
-            <button
-              type="button"
-              className="tv-button tv-button--icon"
-              aria-label={t("practice.bpmDown")}
-              disabled={isRoutinePlaying}
-              onClick={() => bpmDown?.()}
-            >
-              −
-            </button>
-            <NumberField
-              id="metronome-bpm"
-              label={t("practice.bpmValue")}
-              value={bpm}
-              min={bpmMin}
-              max={bpmMax}
-              onSubmit={setBpm}
-              hideLabel
-              disabled={isRoutinePlaying}
-              className="tv-field--inline-number tv-field--number-compact"
-            />
-            <button
-              type="button"
-              className="tv-button tv-button--icon"
-              aria-label={t("practice.bpmUp")}
-              disabled={isRoutinePlaying}
-              onClick={() => bpmUp?.()}
-            >
-              +
-            </button>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 gap-2.5">
+        <InspectorField
+          label={t("practice.timeSignature")}
+          htmlFor="metronome-time-signature"
+        >
+          <InspectorSelect
+            id="metronome-time-signature"
+            name="metronome-time-signature"
+            value={timeSig}
+            mono
+            disabled={isRoutinePlaying}
+            onChange={(e) => setTimeSig(e.target.value as MetronomeTimeSig)}
+          >
+            {timeSignatures.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </InspectorSelect>
+        </InspectorField>
+        <InspectorField
+          label={t("practice.subdivision")}
+          htmlFor="metronome-subdivision"
+        >
+          <InspectorSelect
+            id="metronome-subdivision"
+            name="metronome-subdivision"
+            value={subdivision}
+            onChange={(e) =>
+              setSubdivision(e.target.value as MetronomeSubdivision)
+            }
+          >
+            {subdivisions.map((option) => (
+              <option key={option} value={option}>
+                {SUBDIVISION_LABEL_KEYS[option]
+                  ? t(SUBDIVISION_LABEL_KEYS[option])
+                  : option}
+              </option>
+            ))}
+          </InspectorSelect>
+        </InspectorField>
+      </div>
 
-        <div className="tv-controls__grid--two">
-          <div className="tv-field">
-            <label
-              className="tv-field__label"
-              htmlFor="metronome-time-signature"
-            >
-              {t("practice.timeSignature")}
-            </label>
-            <select
-              id="metronome-time-signature"
-              name="metronome-time-signature"
-              value={timeSig}
-              disabled={isRoutinePlaying}
-              onChange={(e) => setTimeSig(e.target.value)}
-            >
-              {timeSignatures.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="tv-field">
-            <label className="tv-field__label" htmlFor="metronome-subdivision">
-              {t("practice.subdivision")}
-            </label>
-            <select
-              id="metronome-subdivision"
-              name="metronome-subdivision"
-              value={subdivision}
-              onChange={(e) => setSubdivision(e.target.value)}
-            >
-              {subdivisions.map((option) => (
-                <option key={option} value={option}>
-                  {SUBDIVISION_LABEL_KEYS[option]
-                    ? t(SUBDIVISION_LABEL_KEYS[option])
-                    : option}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
+      <div className="flex min-w-0 flex-col">
         <ToggleSwitch
           id="metronome-count-in"
           name="metronome-count-in"
@@ -175,7 +173,6 @@ function MetronomeControls({ state, actions, meta }) {
         >
           {t("practice.countIn")}
         </ToggleSwitch>
-
         <ToggleSwitch
           id="metronome-timed-practice"
           name="metronome-timed-practice"
@@ -184,27 +181,17 @@ function MetronomeControls({ state, actions, meta }) {
         >
           {t("practice.timedPractice")}
         </ToggleSwitch>
-
-        <NumberField
-          id="metronome-practice-duration"
-          label={t("practice.practiceDuration")}
-          value={practiceDurationMinutes}
-          min={practiceDurationMin}
-          max={practiceDurationMax}
-          onSubmit={setPracticeDurationMinutes}
-          className="tv-field--number-compact"
-          disabled={!timedPracticeEnabled}
-        />
-        {timedPracticeEnabled ? (
-          <div className="tv-field">
-            <small className="tv-field__hint">
-              {t("practice.timeRemaining", {
-                time: formatRemainingTime(practiceSecondsRemaining),
-              })}
-            </small>
-          </div>
-        ) : null}
-
+        <div className={clsx(inspectorSubgroupClass, "pb-2")}>
+          <InlineNumberField
+            id="metronome-practice-duration"
+            label={t("practice.practiceDuration")}
+            value={practiceDurationMinutes}
+            min={practiceDurationMin}
+            max={practiceDurationMax}
+            onSubmit={setPracticeDurationMinutes}
+            disabled={!timedPracticeEnabled}
+          />
+        </div>
         <ToggleSwitch
           id="metronome-auto-advance"
           name="metronome-auto-advance"
@@ -214,45 +201,42 @@ function MetronomeControls({ state, actions, meta }) {
         >
           {t("practice.autoAdvance")}
         </ToggleSwitch>
-
-        <NumberField
-          id="metronome-bars-per-scale"
-          label={t("practice.barsPerScale")}
-          value={barsPerScale}
-          min={barsPerScaleMin}
-          max={barsPerScaleMax}
-          onSubmit={setBarsPerScale}
-          disabled={isRoutinePlaying}
-          className="tv-field--number-compact"
-        />
-        {autoAdvanceEnabled ? (
-          <div className="tv-field">
-            <small className="tv-field__hint">
+        <div className={clsx(inspectorSubgroupClass, "gap-1.5 pb-1")}>
+          <InlineNumberField
+            id="metronome-bars-per-scale"
+            label={t("practice.barsPerScale")}
+            value={barsPerScale}
+            min={barsPerScaleMin}
+            max={barsPerScaleMax}
+            onSubmit={setBarsPerScale}
+            disabled={isRoutinePlaying}
+          />
+          <ToggleSwitch
+            id="metronome-announce-count-in"
+            name="metronome-announce-count-in"
+            size="sm"
+            checked={announceCountInBeforeChange}
+            onChange={(e) => setAnnounceCountInBeforeChange(e.target.checked)}
+            disabled={!autoAdvanceEnabled || isRoutinePlaying}
+          >
+            {t("practice.announce")}
+          </ToggleSwitch>
+          {autoAdvanceEnabled ? (
+            <span className={inspectorHintClass} aria-live="polite">
               {t("practice.barsUntilNext", { count: barsRemaining })}
-            </small>
-          </div>
-        ) : null}
-
-        <ToggleSwitch
-          id="metronome-announce-count-in"
-          name="metronome-announce-count-in"
-          checked={announceCountInBeforeChange}
-          onChange={(e) => setAnnounceCountInBeforeChange(e.target.checked)}
-          disabled={!autoAdvanceEnabled || isRoutinePlaying}
-        >
-          {t("practice.announce")}
-        </ToggleSwitch>
+            </span>
+          ) : null}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
-function pickMetronomeMemoProps(p) {
-  const s = p.state ?? {};
-  const a = p.actions ?? {};
-  const m = p.meta ?? {};
+function pickMetronomeMemoProps(p: MetronomeControlsProps) {
+  const s: Partial<MetronomeControlState> = p.state ?? {};
+  const a: Partial<MetronomeControlActions> = p.actions ?? {};
+  const m: Partial<MetronomeControlMeta> = p.meta ?? {};
   return {
-    isPlaying: s.isPlaying,
     bpm: s.bpm,
     timeSig: s.timeSig,
     subdivision: s.subdivision,
@@ -263,7 +247,6 @@ function pickMetronomeMemoProps(p) {
     barsRemaining: s.barsRemaining,
     timedPracticeEnabled: s.timedPracticeEnabled,
     practiceDurationMinutes: s.practiceDurationMinutes,
-    practiceSecondsRemaining: s.practiceSecondsRemaining,
     isRoutinePlaying: s.isRoutinePlaying,
     timeSignatures: m.timeSignatures,
     subdivisions: m.subdivisions,
@@ -282,7 +265,6 @@ function pickMetronomeMemoProps(p) {
     setAnnounceCountInBeforeChange: a.setAnnounceCountInBeforeChange,
     setTimedPracticeEnabled: a.setTimedPracticeEnabled,
     setPracticeDurationMinutes: a.setPracticeDurationMinutes,
-    toggleMetronome: a.toggleMetronome,
     bpmUp: a.bpmUp,
     bpmDown: a.bpmDown,
     tapTempo: a.tapTempo,

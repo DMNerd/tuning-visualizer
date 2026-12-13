@@ -1,4 +1,4 @@
-type ValueOrUpdater<T> = T | ((draft: T) => T | void);
+export type ValueOrUpdater<T> = T | ((draft: T) => T | void);
 
 export function applyValueOrUpdaterOnDraft<
   Container extends Record<string, unknown>,

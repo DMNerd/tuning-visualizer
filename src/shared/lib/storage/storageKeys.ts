@@ -12,4 +12,7 @@ export const STORAGE_KEYS = {
   ROOT: "tv.root",
   TRAINING_ROUTINES: "tv.trainingRoutines",
   FAVORITES: "tv.favorites",
-};
+  SHELL: "tv.shell",
+} as const;
+
+export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

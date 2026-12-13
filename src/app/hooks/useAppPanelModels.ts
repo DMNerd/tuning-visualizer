@@ -1,12 +1,32 @@
 import { useMemo } from "react";
+import type { useInstrumentDomain } from "@features/instrument";
+import type { usePracticeMetronomeDomain } from "@features/practice";
+import type { useTheoryDomain } from "@features/theory";
+import type { DisplaySetters } from "@features/display/store/useDisplayPrefsStore";
+import type { Resets } from "@shared/hooks/useResets";
 import { buildDisplayControlModel } from "@features/display";
 import { buildTheoryControlModel } from "@features/theory";
 import { buildRawShareState } from "@features/share";
 import {
+  type DisplayPrefs,
   CHORD_DEFAULT,
   ROOT_DEFAULT,
   SCALE_DEFAULT,
 } from "@shared/config/appDefaults";
+
+type TheoryDomain = ReturnType<typeof useTheoryDomain>;
+type InstrumentDomain = ReturnType<typeof useInstrumentDomain>;
+type PracticeDomain = ReturnType<typeof usePracticeMetronomeDomain>;
+
+export interface AppPanelModelsInput {
+  theoryDomain: TheoryDomain;
+  practiceDomain: PracticeDomain;
+  instrumentDomain: InstrumentDomain;
+  resetInstrumentFactory: Resets["resetInstrumentFactory"];
+  resetMusicalState: Resets["resetMusicalState"];
+  displayPrefs: DisplayPrefs;
+  displaySetters: DisplaySetters;
+}
 
 export function useAppPanelModels({
   theoryDomain,
@@ -16,7 +36,7 @@ export function useAppPanelModels({
   resetMusicalState,
   displayPrefs,
   displaySetters,
-}) {
+}: AppPanelModelsInput) {
   const { buildInstrumentPanel, buildInstrumentControlModelWithReset } =
     instrumentDomain;
   const {

@@ -1,11 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { MemoryStorage, importFresh } from "../../helpers/storeTestUtils.js";
+import { MemoryStorage, importFresh } from "../../helpers/storeTestUtils";
+import type * as MetronomeEngineStoreModule from "@features/practice/store/useMetronomeEngineStore";
+import type * as DisplayPrefsStoreModule from "@features/display/store/useDisplayPrefsStore";
+import type * as InstrumentWorkflowStoreModule from "@features/instrument/store/useInstrumentWorkflowStore";
 
 globalThis.localStorage = new MemoryStorage();
 
-function trackSelectorChanges(store, selector) {
+type SubscribableStore<State> = {
+  getState: () => State;
+  subscribe: (listener: (state: State) => void) => () => void;
+};
+
+function trackSelectorChanges<State, Selected>(
+  store: SubscribableStore<State>,
+  selector: (state: State) => Selected,
+) {
   let selected = selector(store.getState());
   let changes = 0;
   const unsubscribe = store.subscribe((state) => {
@@ -22,9 +33,11 @@ function trackSelectorChanges(store, selector) {
   };
 }
 
-test("metronome HUD selector ignores unrelated engine updates", async () => {
+void test("metronome HUD selector ignores unrelated engine updates", async () => {
   const { useMetronomeEngineStore, selectMetronomeCurrentBeat } =
-    await importFresh("@features/practice/store/useMetronomeEngineStore.js");
+    await importFresh<typeof MetronomeEngineStoreModule>(
+      "@features/practice/store/useMetronomeEngineStore.ts",
+    );
   useMetronomeEngineStore.setState({
     isPlaying: false,
     currentBeat: 1,
@@ -49,12 +62,14 @@ test("metronome HUD selector ignores unrelated engine updates", async () => {
   tracked.unsubscribe();
 });
 
-test("metronome cursor updates beat/bar atomically", async () => {
+void test("metronome cursor updates beat/bar atomically", async () => {
   const {
     useMetronomeEngineStore,
     selectMetronomeCurrentBeat,
     selectMetronomeCurrentBar,
-  } = await importFresh("@features/practice/store/useMetronomeEngineStore.js");
+  } = await importFresh<typeof MetronomeEngineStoreModule>(
+    "@features/practice/store/useMetronomeEngineStore.ts",
+  );
 
   useMetronomeEngineStore.setState({
     isPlaying: false,
@@ -86,10 +101,10 @@ test("metronome cursor updates beat/bar atomically", async () => {
   trackedBar.unsubscribe();
 });
 
-test("display controls selector only changes when selected pref changes", async () => {
-  const { useDisplayPrefsStore } = await importFresh(
-    "@features/display/store/useDisplayPrefsStore.js",
-  );
+void test("display controls selector only changes when selected pref changes", async () => {
+  const { useDisplayPrefsStore } = await importFresh<
+    typeof DisplayPrefsStoreModule
+  >("@features/display/store/useDisplayPrefsStore.ts");
   useDisplayPrefsStore.setState((state) => ({
     ...state,
     prefs: {
@@ -116,10 +131,10 @@ test("display controls selector only changes when selected pref changes", async 
   tracked.unsubscribe();
 });
 
-test("preset picker selector ignores workflow modal/editor updates", async () => {
+void test("preset picker selector ignores workflow modal/editor updates", async () => {
   const { useInstrumentWorkflowStore, selectWorkflowSelectedPreset } =
-    await importFresh(
-      "@features/instrument/store/useInstrumentWorkflowStore.js",
+    await importFresh<typeof InstrumentWorkflowStoreModule>(
+      "@features/instrument/store/useInstrumentWorkflowStore.ts",
     );
   useInstrumentWorkflowStore.setState({
     customTunings: [],

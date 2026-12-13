@@ -1,16 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { scheduleBeatUiUpdateWithAudioClock } from "@features/practice/hooks/useMetronomeEngine.js";
+import {
+  scheduleBeatUiUpdateWithAudioClock,
+  type MetronomeBeatEvent,
+} from "@features/practice/hooks/useMetronomeEngine";
+import type { MetronomeCursor } from "@features/practice/store/useMetronomeEngineStore";
 
-test("scheduleBeatUiUpdateWithAudioClock derives delay from audio clock", () => {
-  const calls = [];
-  const setTimeoutFn = (callback, delayMs) => {
+type ScheduledCall = { callback: () => void; delayMs: number };
+
+void test("scheduleBeatUiUpdateWithAudioClock derives delay from audio clock", () => {
+  const calls: ScheduledCall[] = [];
+  const setTimeoutFn = (callback: () => void, delayMs: number) => {
     calls.push({ callback, delayMs });
     return 101;
   };
 
-  const uiTimerIdsRef = { current: [] };
+  const uiTimerIdsRef: { current: number[] } = { current: [] };
 
   const result = scheduleBeatUiUpdateWithAudioClock({
     ctx: { currentTime: 10 },
@@ -28,9 +34,9 @@ test("scheduleBeatUiUpdateWithAudioClock derives delay from audio clock", () => 
   assert.deepEqual(uiTimerIdsRef.current, [101]);
 });
 
-test("scheduleBeatUiUpdateWithAudioClock clamps negative delay to zero", () => {
-  const calls = [];
-  const setTimeoutFn = (callback, delayMs) => {
+void test("scheduleBeatUiUpdateWithAudioClock clamps negative delay to zero", () => {
+  const calls: ScheduledCall[] = [];
+  const setTimeoutFn = (callback: () => void, delayMs: number) => {
     calls.push({ callback, delayMs });
     return 202;
   };
@@ -49,18 +55,18 @@ test("scheduleBeatUiUpdateWithAudioClock clamps negative delay to zero", () => {
   assert.equal(calls[0].delayMs, 0);
 });
 
-test("scheduled callback updates cursor and invokes onBeat handler", () => {
-  let cursorUpdate = null;
-  let onBeatPayload = null;
-  let queuedCallback = null;
+void test("scheduled callback updates cursor and invokes onBeat handler", () => {
+  let cursorUpdate: MetronomeCursor | null = null;
+  let onBeatPayload: MetronomeBeatEvent | null = null;
+  let queuedCallback = null as (() => void) | null;
 
-  const setTimeoutFn = (callback) => {
+  const setTimeoutFn = (callback: () => void) => {
     queuedCallback = callback;
     return 303;
   };
 
   const onBeatRef = {
-    current: (payload) => {
+    current: (payload: MetronomeBeatEvent) => {
       onBeatPayload = payload;
     },
   };
@@ -70,7 +76,7 @@ test("scheduled callback updates cursor and invokes onBeat handler", () => {
     when: 1.125,
     beatNumber: 4,
     barNumber: 2,
-    setCursor: (next) => {
+    setCursor: (next: MetronomeCursor) => {
       cursorUpdate = next;
     },
     onBeatRef,

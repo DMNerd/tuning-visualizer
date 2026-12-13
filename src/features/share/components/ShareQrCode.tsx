@@ -1,7 +1,11 @@
+import type { ComponentType } from "react";
 import * as ReactQrCodeModule from "react-qr-code";
+import type { QRCodeProps } from "react-qr-code";
 
-function resolveQrComponent(candidate) {
-  let current = candidate;
+type QrComponent = ComponentType<QRCodeProps>;
+
+function resolveQrComponent(candidate: unknown): QrComponent | null {
+  let current: unknown = candidate;
 
   // Handle nested transpiled default wrappers (`{ default: { default: fn } }`).
   for (let i = 0; i < 3; i += 1) {
@@ -18,11 +22,11 @@ function resolveQrComponent(candidate) {
   }
 
   if (typeof current === "function") {
-    return current;
+    return current as QrComponent;
   }
 
   if (current && typeof current === "object" && "$$typeof" in current) {
-    return current;
+    return current as QrComponent;
   }
 
   return null;
@@ -33,11 +37,13 @@ const QRCodeComponent =
   resolveQrComponent(ReactQrCodeModule?.QRCode) ||
   resolveQrComponent(ReactQrCodeModule);
 
-/**
- * Thin adapter for the QR dependency so share UI does not directly couple
- * to third-party API details.
- */
-export default function ShareQrCode({ value, size = 160 }) {
+export interface ShareQrCodeProps {
+  value: string;
+  size?: number;
+}
+
+// Thin adapter so share UI does not couple to the QR dependency's API details.
+export default function ShareQrCode({ value, size = 160 }: ShareQrCodeProps) {
   if (typeof value !== "string" || value.length === 0) {
     return null;
   }

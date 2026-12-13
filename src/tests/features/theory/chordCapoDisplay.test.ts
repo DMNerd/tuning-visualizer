@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { buildCapoChordDisplay } from "@features/theory/model/chordCapoDisplay";
 
-test("capo chord display describes shape-to-sounding mapping", () => {
+void test("capo chord display describes shape-to-sounding mapping", () => {
   const display = buildCapoChordDisplay({
     chordCapoRelative: true,
     capoFret: 2,
@@ -26,7 +26,7 @@ test("capo chord display describes shape-to-sounding mapping", () => {
   );
 });
 
-test("capo chord display explains matching shape and sound without capo", () => {
+void test("capo chord display explains matching shape and sound without capo", () => {
   const display = buildCapoChordDisplay({
     chordCapoRelative: true,
     capoFret: 0,

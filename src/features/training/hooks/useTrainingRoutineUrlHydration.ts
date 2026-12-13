@@ -5,6 +5,11 @@ import i18n from "@shared/i18n";
 import { decodeRoutine } from "@features/training/model/routineCodec";
 import { ROUTINE_QUERY_KEY } from "@features/training/model/routineSchema";
 import { removeUrlSearchParams } from "@shared/lib/urlSearchParams";
+import type { Routine } from "@features/training/model/routine";
+
+export interface TrainingRoutineUrlHydrationOptions {
+  onRoutineImported?: (routine: Routine) => void;
+}
 
 /**
  * Detects a `?rt=...` routine link on initial mount and hands the decoded
@@ -12,7 +17,9 @@ import { removeUrlSearchParams } from "@shared/lib/urlSearchParams";
  * callback) and never to the theory/instrument domains, so it doesn't need
  * to coordinate with useUrlShareHydration's store-hydration gate.
  */
-export function useTrainingRoutineUrlHydration({ onRoutineImported } = {}) {
+export function useTrainingRoutineUrlHydration({
+  onRoutineImported,
+}: TrainingRoutineUrlHydrationOptions = {}) {
   const parsedOnceRef = useRef(false);
   const onRoutineImportedRef = useLatest(onRoutineImported);
 

@@ -1,4 +1,4 @@
-const HOTKEY_ALIASES = {
+const HOTKEY_ALIASES: Record<string, string> = {
   command: "meta",
   control: "ctrl",
   return: "enter",
@@ -6,14 +6,20 @@ const HOTKEY_ALIASES = {
   cmdorctrl: "mod",
 };
 
-export const isTypingTarget = (el) => {
-  if (!el) return false;
-  const tag = el.tagName?.toLowerCase();
-  const editable = el.getAttribute?.("contenteditable") === "true";
+type ElementLike = {
+  tagName?: string;
+  getAttribute?: (name: string) => string | null;
+};
+
+export const isTypingTarget = (el: unknown) => {
+  if (!el || typeof el !== "object") return false;
+  const target = el as ElementLike;
+  const tag = target.tagName?.toLowerCase();
+  const editable = target.getAttribute?.("contenteditable") === "true";
   return editable || tag === "input" || tag === "textarea" || tag === "select";
 };
 
-export const toHotkeyCombo = (combo) => {
+export const toHotkeyCombo = (combo: unknown) => {
   if (typeof combo !== "string") return "";
 
   return combo

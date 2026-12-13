@@ -1,11 +1,22 @@
-import { createElement, useCallback } from "react";
+import { useCallback } from "react";
 import { toast } from "react-hot-toast";
-import HotkeysCheatsheet from "@shared/ui/HotkeysCheatsheet";
+import { useDialogStore } from "@shared/store/useDialogStore";
+import { useShellStore } from "@app/shell/useShellStore";
 import { LABEL_VALUES } from "@features/fretboard";
 import { useAccidentalRespell } from "@features/theory";
 import { useHotkeys } from "@shared/hooks/useHotkeys";
-import { useResets } from "@shared/hooks/useResets";
+import { useResets, type Resets } from "@shared/hooks/useResets";
+import type { confirm as confirmDialog } from "@shared/ui/confirm";
+import type { useInstrumentDomain } from "@features/instrument";
+import type { usePracticeMetronomeDomain } from "@features/practice";
+import type { useTheoryDomain } from "@features/theory";
+import type {
+  DisplayStateApi,
+  StageStateApi,
+  ThemeStateApi,
+} from "@features/display/hooks/useDisplayState";
 import {
+  type DisplayPrefs,
   CAPO_DEFAULT,
   FRETS_MAX,
   FRETS_MIN,
@@ -13,28 +24,35 @@ import {
   STR_MIN,
 } from "@shared/config/appDefaults";
 
-/**
- * @typedef {Object} AppOrchestrationInput
- * @property {Object} displayPrefs
- * @property {Function} setDisplayPrefs
- * @property {Function} resetDisplayPrefs
- * @property {Function} setTheme
- * @property {Function} toggleFs
- * @property {Object} theorySystem
- * @property {Object} theoryScale
- * @property {Object} theoryChord
- * @property {Object} instrumentActions
- * @property {Object} instrumentPresets
- * @property {Object} instrumentCapo
- * @property {Object} instrumentFrets
- * @property {Object} customPackEditor
- * @property {Object} practiceActions
- * @property {Object} practiceMetronome
- * @property {Object} practiceReset
- * @property {Function} confirm
- */
+type TheoryDomain = ReturnType<typeof useTheoryDomain>;
+type InstrumentDomain = ReturnType<typeof useInstrumentDomain>;
+type PracticeDomain = ReturnType<typeof usePracticeMetronomeDomain>;
 
-/** @param {AppOrchestrationInput} params */
+export interface AppOrchestrationInput {
+  displayPrefs: DisplayPrefs;
+  setDisplayPrefs: DisplayStateApi["setPrefs"];
+  resetDisplayPrefs: DisplayStateApi["resetPrefs"];
+  setTheme: ThemeStateApi["setTheme"];
+  toggleFs: StageStateApi["toggleFs"];
+  theorySystem: TheoryDomain["system"];
+  theoryScale: TheoryDomain["scale"];
+  theoryChord: TheoryDomain["chord"];
+  instrumentActions: InstrumentDomain["instrumentActions"];
+  instrumentPresets: InstrumentDomain["presets"];
+  instrumentCapo: InstrumentDomain["capo"];
+  instrumentFrets: InstrumentDomain["fretsSlice"];
+  customPackEditor: InstrumentDomain["customPackEditor"];
+  practiceActions: PracticeDomain["practiceActions"];
+  practiceMetronome: PracticeDomain["metronome"];
+  practiceReset: PracticeDomain["reset"];
+  confirm: typeof confirmDialog;
+}
+
+export interface AppOrchestration {
+  resets: Resets;
+  onResetCapo: () => void;
+}
+
 export function useAppOrchestration({
   displayPrefs,
   setDisplayPrefs,
@@ -53,19 +71,11 @@ export function useAppOrchestration({
   practiceMetronome,
   practiceReset,
   confirm,
-}) {
-  const showCheatsheet = useCallback(() => {
-    toast(
-      (t) =>
-        createElement(HotkeysCheatsheet, {
-          onClose: () => toast.dismiss(t.id),
-        }),
-      {
-        id: "hotkeys-help",
-        duration: 6000,
-      },
-    );
-  }, []);
+}: AppOrchestrationInput): AppOrchestration {
+  const showDialog = useDialogStore((state) => state.showDialog);
+  const showCheatsheet = useCallback(() => showDialog("hotkeys"), [showDialog]);
+  const setPaletteOpen = useShellStore((state) => state.setPaletteOpen);
+  const openPalette = useCallback(() => setPaletteOpen(true), [setPaletteOpen]);
 
   useAccidentalRespell({
     system: theorySystem.system,
@@ -84,6 +94,7 @@ export function useAppOrchestration({
     setShowChord: theoryChord.setShowChord,
     setHideNonChord: theoryChord.setHideNonChord,
     onShowCheatsheet: showCheatsheet,
+    onOpenPalette: openPalette,
     onRandomizeScale: practiceActions.randomizeScaleFromHotkey,
     onCreateCustomPack: customPackEditor.openCreate,
     practiceActions,
@@ -133,7 +144,6 @@ export function useAppOrchestration({
 
   return {
     resets,
-    showPracticeHud: practiceMetronome.engine.isPlaying,
     onResetCapo,
   };
 }

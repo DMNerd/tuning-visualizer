@@ -5,17 +5,34 @@ import {
   MemoryStorage,
   importFresh,
   rehydrateFresh,
-} from "../../helpers/storeTestUtils.js";
+} from "../../helpers/storeTestUtils";
 
 import { STORAGE_KEYS } from "@shared/lib/storage/storageKeys";
-import { SYSTEM_DEFAULT } from "@shared/config/appDefaults";
+import {
+  DISPLAY_DEFAULTS,
+  METRONOME_DEFAULTS,
+  SYSTEM_DEFAULT,
+} from "@shared/config/appDefaults";
 import { scopeKey } from "@shared/lib/storage/windowScope";
+import type { CustomTuningPack } from "@features/instrument/store/useInstrumentWorkflowStore";
+import type * as MetronomePrefsStoreModule from "@features/practice/store/useMetronomePrefsStore";
+import type * as MetronomeEngineStoreModule from "@features/practice/store/useMetronomeEngineStore";
+import type * as TheoryStoreModule from "@features/theory/store/useTheoryStore";
+import type * as ResetMusicalStateModule from "@features/theory/hooks/resetMusicalState";
+import type * as InstrumentCoreStoreModule from "@features/instrument/store/useInstrumentCoreStore";
+import type * as InstrumentWorkflowStoreModule from "@features/instrument/store/useInstrumentWorkflowStore";
+import type * as DisplayPrefsStoreModule from "@features/display/store/useDisplayPrefsStore";
+import type * as TrainingRoutineStoreModule from "@features/training/store/useTrainingRoutineStore";
+import type * as ResetAllStoresModule from "@shared/lib/resetAllStores";
 
 const rehydrateTheoryStore = () =>
-  rehydrateFresh("@features/theory/store/useTheoryStore.js", "useTheoryStore");
+  rehydrateFresh<(typeof TheoryStoreModule)["useTheoryStore"]>(
+    "@features/theory/store/useTheoryStore.ts",
+    "useTheoryStore",
+  );
 const rehydrateInstrumentCoreStore = () =>
-  rehydrateFresh(
-    "@features/instrument/store/useInstrumentCoreStore.js",
+  rehydrateFresh<(typeof InstrumentCoreStoreModule)["useInstrumentCoreStore"]>(
+    "@features/instrument/store/useInstrumentCoreStore.ts",
     "useInstrumentCoreStore",
   );
 
@@ -24,26 +41,50 @@ const sessionStorage = new MemoryStorage();
 globalThis.localStorage = storage;
 globalThis.sessionStorage = sessionStorage;
 
-function setActiveWindowId(windowId) {
+const globalScope = globalThis as typeof globalThis & {
+  __TV_WINDOW_ID__?: string;
+};
+
+function setActiveWindowId(windowId: string | null) {
   if (windowId === null) {
     sessionStorage.removeItem("tv.windowId");
-    delete globalThis.__TV_WINDOW_ID__;
+    delete globalScope.__TV_WINDOW_ID__;
     return;
   }
   sessionStorage.setItem("tv.windowId", windowId);
-  globalThis.__TV_WINDOW_ID__ = windowId;
+  globalScope.__TV_WINDOW_ID__ = windowId;
 }
 
-function readStoredJson(key) {
+type StoredPayload = {
+  state?: {
+    prefs?: { bpm?: number };
+    customTunings?: { name?: string }[];
+    routines?: unknown;
+  };
+};
+
+function readStoredJson<T = StoredPayload>(key: string): T | null {
   const raw = storage.getItem(key);
-  return raw ? JSON.parse(raw) : null;
+  return raw ? (JSON.parse(raw) as T) : null;
 }
 
-function scopedKeyForWindow(baseKey, windowId) {
+function customPack(
+  name: string,
+  meta?: CustomTuningPack["meta"],
+): CustomTuningPack {
+  return {
+    name,
+    system: { edo: 12 },
+    tuning: { strings: [] },
+    ...(meta ? { meta } : {}),
+  };
+}
+
+function scopedKeyForWindow(baseKey: string, windowId: string) {
   return `${baseKey}:${windowId}`;
 }
 
-test("legacy metronome prefs shape hydrates into normalized prefs store shape", async () => {
+void test("legacy metronome prefs shape hydrates into normalized prefs store shape", async () => {
   storage.clear();
   storage.setItem(
     STORAGE_KEYS.METRONOME_PREFS,
@@ -55,8 +96,10 @@ test("legacy metronome prefs shape hydrates into normalized prefs store shape", 
     }),
   );
 
-  const useMetronomePrefsStore = await rehydrateFresh(
-    "@features/practice/store/useMetronomePrefsStore.js",
+  const useMetronomePrefsStore = await rehydrateFresh<
+    (typeof MetronomePrefsStoreModule)["useMetronomePrefsStore"]
+  >(
+    "@features/practice/store/useMetronomePrefsStore.ts",
     "useMetronomePrefsStore",
   );
   const state = useMetronomePrefsStore.getState();
@@ -79,7 +122,7 @@ test("legacy metronome prefs shape hydrates into normalized prefs store shape", 
   assert.equal(persisted?.state?.prefs?.bpm, 97);
 });
 
-test("metronome store falls back for invalid persisted randomizeMode", async () => {
+void test("metronome store falls back for invalid persisted randomizeMode", async () => {
   storage.clear();
   storage.setItem(
     STORAGE_KEYS.METRONOME_PREFS,
@@ -92,8 +135,10 @@ test("metronome store falls back for invalid persisted randomizeMode", async () 
     }),
   );
 
-  const useMetronomePrefsStore = await rehydrateFresh(
-    "@features/practice/store/useMetronomePrefsStore.js",
+  const useMetronomePrefsStore = await rehydrateFresh<
+    (typeof MetronomePrefsStoreModule)["useMetronomePrefsStore"]
+  >(
+    "@features/practice/store/useMetronomePrefsStore.ts",
     "useMetronomePrefsStore",
   );
   const state = useMetronomePrefsStore.getState();
@@ -101,7 +146,7 @@ test("metronome store falls back for invalid persisted randomizeMode", async () 
   assert.equal(state.randomizeMode, "both");
 });
 
-test("legacy theory keys hydrate into new theory store and clear old keys", async () => {
+void test("legacy theory keys hydrate into new theory store and clear old keys", async () => {
   storage.clear();
   storage.setItem(STORAGE_KEYS.SYSTEM_ID, "24-TET");
   storage.setItem(STORAGE_KEYS.ROOT, "D");
@@ -115,7 +160,7 @@ test("legacy theory keys hydrate into new theory store and clear old keys", asyn
   assert.equal(storage.getItem(STORAGE_KEYS.ROOT), null);
 });
 
-test("theory store prefers valid persisted payload over legacy keys", async () => {
+void test("theory store prefers valid persisted payload over legacy keys", async () => {
   storage.clear();
   storage.setItem(
     STORAGE_KEYS.THEORY_PREFS,
@@ -136,7 +181,7 @@ test("theory store prefers valid persisted payload over legacy keys", async () =
   assert.equal(storage.getItem(STORAGE_KEYS.ROOT), null);
 });
 
-test("theory store ignores blank persisted fields but keeps valid siblings", async () => {
+void test("theory store ignores blank persisted fields but keeps valid siblings", async () => {
   storage.clear();
   storage.setItem(
     STORAGE_KEYS.THEORY_PREFS,
@@ -153,15 +198,15 @@ test("theory store ignores blank persisted fields but keeps valid siblings", asy
   assert.equal(state.root, "F#");
 });
 
-test("musical reset clears capo-relative chord mode through theory reset", async () => {
+void test("musical reset clears capo-relative chord mode through theory reset", async () => {
   storage.clear();
 
-  const { useTheoryStore } = await importFresh(
-    "@features/theory/store/useTheoryStore.js",
+  const { useTheoryStore } = await importFresh<typeof TheoryStoreModule>(
+    "@features/theory/store/useTheoryStore.ts",
   );
-  const { resetMusicalStateFromRefs } = await importFresh(
-    "@features/theory/hooks/resetMusicalState.js",
-  );
+  const { resetMusicalStateFromRefs } = await importFresh<
+    typeof ResetMusicalStateModule
+  >("@features/theory/hooks/resetMusicalState.ts");
 
   useTheoryStore.getState().setChordCapoRelative(true);
   assert.equal(useTheoryStore.getState().chordCapoRelative, true);
@@ -173,11 +218,11 @@ test("musical reset clears capo-relative chord mode through theory reset", async
   assert.equal(useTheoryStore.getState().chordCapoRelative, false);
 });
 
-test("musical reset fallback clears capo-relative chord mode", async () => {
-  const { resetMusicalStateFromRefs } = await importFresh(
-    "@features/theory/hooks/resetMusicalState.js",
-  );
-  const calls = [];
+void test("musical reset fallback clears capo-relative chord mode", async () => {
+  const { resetMusicalStateFromRefs } = await importFresh<
+    typeof ResetMusicalStateModule
+  >("@features/theory/hooks/resetMusicalState.ts");
+  const calls: [string, unknown][] = [];
 
   resetMusicalStateFromRefs({
     setRoot: (value) => calls.push(["root", value]),
@@ -195,15 +240,17 @@ test("musical reset fallback clears capo-relative chord mode", async () => {
   );
 });
 
-test("legacy custom tuning payload array remains compatible in workflow store", async () => {
+void test("legacy custom tuning payload array remains compatible in workflow store", async () => {
   storage.clear();
   const legacyPayload = [
     { name: "Custom 1", system: { edo: 12 }, tuning: { strings: [] } },
   ];
   storage.setItem(STORAGE_KEYS.CUSTOM_TUNINGS, JSON.stringify(legacyPayload));
 
-  const useInstrumentWorkflowStore = await rehydrateFresh(
-    "@features/instrument/store/useInstrumentWorkflowStore.js",
+  const useInstrumentWorkflowStore = await rehydrateFresh<
+    (typeof InstrumentWorkflowStoreModule)["useInstrumentWorkflowStore"]
+  >(
+    "@features/instrument/store/useInstrumentWorkflowStore.ts",
     "useInstrumentWorkflowStore",
   );
   const state = useInstrumentWorkflowStore.getState();
@@ -218,7 +265,7 @@ test("legacy custom tuning payload array remains compatible in workflow store", 
   assert.equal(persisted?.state?.customTunings?.[0]?.name, "Custom 1");
 });
 
-test("instrument core migration clamps strings/frets and reset action restores factory values", async () => {
+void test("instrument core migration clamps strings/frets and reset action restores factory values", async () => {
   storage.clear();
   storage.setItem(STORAGE_KEYS.STRINGS, "100");
   storage.setItem(STORAGE_KEYS.FRETS, "1");
@@ -239,7 +286,7 @@ test("instrument core migration clamps strings/frets and reset action restores f
   assert.equal(state.fretsTouched, false);
 });
 
-test("instrument core keeps global default tunings while using persisted strings/frets", async () => {
+void test("instrument core keeps global default tunings while using persisted strings/frets", async () => {
   storage.clear();
   storage.setItem(
     scopeKey(STORAGE_KEYS.INSTRUMENT_CORE),
@@ -274,11 +321,11 @@ test("instrument core keeps global default tunings while using persisted strings
   assert.notEqual(storage.getItem(STORAGE_KEYS.USER_DEFAULT_TUNING), null);
 });
 
-test("instrument core store preserves tuning/stringMeta/boardMeta mutation semantics", async () => {
+void test("instrument core store preserves tuning/stringMeta/boardMeta mutation semantics", async () => {
   storage.clear();
-  const { useInstrumentCoreStore } = await importFresh(
-    "@features/instrument/store/useInstrumentCoreStore.js",
-  );
+  const { useInstrumentCoreStore } = await importFresh<
+    typeof InstrumentCoreStoreModule
+  >("@features/instrument/store/useInstrumentCoreStore.ts");
 
   useInstrumentCoreStore.setState({
     tuning: ["E", "A", "D", "G"],
@@ -288,13 +335,13 @@ test("instrument core store preserves tuning/stringMeta/boardMeta mutation seman
   useInstrumentCoreStore.getState().setTuning((draft) => {
     draft[0] = "D";
   });
-  useInstrumentCoreStore.getState().setStringMeta([{ label: "Low" }]);
-  useInstrumentCoreStore.getState().setBoardMeta({ title: "Drop D" });
+  useInstrumentCoreStore.getState().setStringMeta([{ index: 0 }]);
+  useInstrumentCoreStore.getState().setBoardMeta({ fretStyle: "solid" });
   useInstrumentCoreStore.getState().updateStringMeta((draft) => {
-    draft.push({ label: "High" });
+    draft?.push({ index: 1 });
   });
   useInstrumentCoreStore.getState().updateBoardMeta((draft) => {
-    draft.title = "Drop D v2";
+    if (draft) draft.fretStyle = "dotted";
   });
   useInstrumentCoreStore.getState().updateUserDefaultTuningMap((draft) => {
     draft["12-TET:4"] = ["D", "A", "D", "G"];
@@ -302,23 +349,25 @@ test("instrument core store preserves tuning/stringMeta/boardMeta mutation seman
 
   const state = useInstrumentCoreStore.getState();
   assert.equal(state.tuning[0], "D");
-  assert.deepEqual(state.stringMeta, [{ label: "Low" }, { label: "High" }]);
-  assert.deepEqual(state.boardMeta, { title: "Drop D v2" });
+  assert.deepEqual(state.stringMeta, [{ index: 0 }, { index: 1 }]);
+  assert.deepEqual(state.boardMeta, { fretStyle: "dotted" });
   assert.deepEqual(state.userDefaultTuningMap["12-TET:4"], [
     "D",
     "A",
     "D",
     "G",
   ]);
-  const globalDefaults = readStoredJson(STORAGE_KEYS.USER_DEFAULT_TUNING);
+  const globalDefaults = readStoredJson<Record<string, unknown>>(
+    STORAGE_KEYS.USER_DEFAULT_TUNING,
+  );
   assert.deepEqual(globalDefaults?.["12-TET:4"], ["D", "A", "D", "G"]);
 });
 
-test("instrument core avoids redundant global default tuning writes for no-op updates", async () => {
+void test("instrument core avoids redundant global default tuning writes for no-op updates", async () => {
   storage.clear();
-  const { useInstrumentCoreStore } = await importFresh(
-    "@features/instrument/store/useInstrumentCoreStore.js",
-  );
+  const { useInstrumentCoreStore } = await importFresh<
+    typeof InstrumentCoreStoreModule
+  >("@features/instrument/store/useInstrumentCoreStore.ts");
 
   useInstrumentCoreStore.getState().updateUserDefaultTuningMap(() => {});
   useInstrumentCoreStore.getState().updateUserDefaultTuningMap(() => {});
@@ -332,13 +381,14 @@ test("instrument core avoids redundant global default tuning writes for no-op up
   assert.equal(storage.getSetItemCount(STORAGE_KEYS.USER_DEFAULT_TUNING), 1);
 });
 
-test("instrument core setTuning updater recovers from invalid tuning shape", async () => {
+void test("instrument core setTuning updater recovers from invalid tuning shape", async () => {
   storage.clear();
-  const { useInstrumentCoreStore } = await importFresh(
-    "@features/instrument/store/useInstrumentCoreStore.js",
-  );
+  const { useInstrumentCoreStore } = await importFresh<
+    typeof InstrumentCoreStoreModule
+  >("@features/instrument/store/useInstrumentCoreStore.ts");
 
-  useInstrumentCoreStore.setState({ tuning: null });
+  const invalidTuningState: Record<string, unknown> = { tuning: null };
+  useInstrumentCoreStore.setState(invalidTuningState);
   useInstrumentCoreStore.getState().setTuning((draft) => {
     draft[0] = "E";
     draft[1] = "A";
@@ -348,7 +398,7 @@ test("instrument core setTuning updater recovers from invalid tuning shape", asy
   assert.deepEqual(state.tuning, ["E", "A"]);
 });
 
-test("instrument core migration defaults neckFilterMode to none when mode is absent", async () => {
+void test("instrument core migration defaults neckFilterMode to none when mode is absent", async () => {
   storage.clear();
   storage.setItem(
     scopeKey(STORAGE_KEYS.INSTRUMENT_CORE),
@@ -367,7 +417,7 @@ test("instrument core migration defaults neckFilterMode to none when mode is abs
   assert.equal(state.neckFilterMode, "none");
 });
 
-test("instrument core migration keeps explicit canonical neckFilterMode", async () => {
+void test("instrument core migration keeps explicit canonical neckFilterMode", async () => {
   for (const { strings, frets } of [
     { strings: 6, frets: 24 },
     { strings: 7, frets: 22 },
@@ -388,11 +438,11 @@ test("instrument core migration keeps explicit canonical neckFilterMode", async 
   }
 });
 
-test("instrument core setNeckFilterMode updates canonical mode", async () => {
+void test("instrument core setNeckFilterMode updates canonical mode", async () => {
   storage.clear();
-  const { useInstrumentCoreStore } = await importFresh(
-    "@features/instrument/store/useInstrumentCoreStore.js",
-  );
+  const { useInstrumentCoreStore } = await importFresh<
+    typeof InstrumentCoreStoreModule
+  >("@features/instrument/store/useInstrumentCoreStore.ts");
 
   useInstrumentCoreStore.getState().setNeckFilterMode("kg");
   let state = useInstrumentCoreStore.getState();
@@ -403,7 +453,7 @@ test("instrument core setNeckFilterMode updates canonical mode", async () => {
   assert.equal(state.neckFilterMode, "fretless");
 });
 
-test("display prefs store hydrates via globalThis localStorage adapter", async () => {
+void test("display prefs store hydrates via globalThis localStorage adapter", async () => {
   storage.clear();
   sessionStorage.clear();
   storage.setItem(
@@ -414,17 +464,16 @@ test("display prefs store hydrates via globalThis localStorage adapter", async (
     }),
   );
 
-  const useDisplayPrefsStore = await rehydrateFresh(
-    "@features/display/store/useDisplayPrefsStore.js",
-    "useDisplayPrefsStore",
-  );
+  const useDisplayPrefsStore = await rehydrateFresh<
+    (typeof DisplayPrefsStoreModule)["useDisplayPrefsStore"]
+  >("@features/display/store/useDisplayPrefsStore.ts", "useDisplayPrefsStore");
 
   const state = useDisplayPrefsStore.getState();
   assert.equal(state.prefs.accidental, "flat");
   assert.equal(state.prefs.dotSize, 28);
 });
 
-test("global stores migrate scoped payloads back to unscoped keys", async () => {
+void test("global stores migrate scoped payloads back to unscoped keys", async () => {
   // Saved routines/custom tunings are intentionally global (curated user
   // data that should look identical in every tab) — theme, display prefs,
   // theory, and metronome prefs are per-window now, so this store is the
@@ -440,8 +489,10 @@ test("global stores migrate scoped payloads back to unscoped keys", async () => 
     }),
   );
 
-  const useTrainingRoutineStore = await rehydrateFresh(
-    "@features/training/store/useTrainingRoutineStore.js",
+  const useTrainingRoutineStore = await rehydrateFresh<
+    (typeof TrainingRoutineStoreModule)["useTrainingRoutineStore"]
+  >(
+    "@features/training/store/useTrainingRoutineStore.ts",
     "useTrainingRoutineStore",
   );
 
@@ -452,19 +503,21 @@ test("global stores migrate scoped payloads back to unscoped keys", async () => 
   assert.equal(storage.getItem(scopeKey(STORAGE_KEYS.TRAINING_ROUTINES)), null);
 });
 
-test("value-or-updater setters preserve direct assignment and updater semantics", async () => {
+void test("value-or-updater setters preserve direct assignment and updater semantics", async () => {
   storage.clear();
-  const { useDisplayPrefsStore } = await importFresh(
-    "@features/display/store/useDisplayPrefsStore.js",
-  );
-  const { useMetronomePrefsStore } = await importFresh(
-    "@features/practice/store/useMetronomePrefsStore.js",
-  );
-  const { useInstrumentCoreStore } = await importFresh(
-    "@features/instrument/store/useInstrumentCoreStore.js",
-  );
+  const { useDisplayPrefsStore } = await importFresh<
+    typeof DisplayPrefsStoreModule
+  >("@features/display/store/useDisplayPrefsStore.ts");
+  const { useMetronomePrefsStore } = await importFresh<
+    typeof MetronomePrefsStoreModule
+  >("@features/practice/store/useMetronomePrefsStore.ts");
+  const { useInstrumentCoreStore } = await importFresh<
+    typeof InstrumentCoreStoreModule
+  >("@features/instrument/store/useInstrumentCoreStore.ts");
 
-  useDisplayPrefsStore.getState().setPrefs({ accidental: "flat", dotSize: 20 });
+  useDisplayPrefsStore
+    .getState()
+    .setPrefs({ ...DISPLAY_DEFAULTS, accidental: "flat", dotSize: 20 });
   useDisplayPrefsStore.getState().setPrefs((draft) => {
     draft.dotSize = 26;
   });
@@ -473,9 +526,10 @@ test("value-or-updater setters preserve direct assignment and updater semantics"
   assert.equal(display.dotSize, 26);
 
   useMetronomePrefsStore.getState().setPrefs({
+    ...METRONOME_DEFAULTS,
     bpm: 90,
     timeSig: "4/4",
-    subdivision: 1,
+    subdivision: "Quarter",
     countInEnabled: false,
     autoAdvanceEnabled: false,
     barsPerScale: 4,
@@ -498,14 +552,14 @@ test("value-or-updater setters preserve direct assignment and updater semantics"
   assert.deepEqual(core.tuning, ["D", "A", "D", "G"]);
 });
 
-test("metronome prefs setters and engine reset semantics remain distinct", async () => {
+void test("metronome prefs setters and engine reset semantics remain distinct", async () => {
   storage.clear();
-  const { useMetronomePrefsStore } = await importFresh(
-    "@features/practice/store/useMetronomePrefsStore.js",
-  );
-  const { useMetronomeEngineStore } = await importFresh(
-    "@features/practice/store/useMetronomeEngineStore.js",
-  );
+  const { useMetronomePrefsStore } = await importFresh<
+    typeof MetronomePrefsStoreModule
+  >("@features/practice/store/useMetronomePrefsStore.ts");
+  const { useMetronomeEngineStore } = await importFresh<
+    typeof MetronomeEngineStoreModule
+  >("@features/practice/store/useMetronomeEngineStore.ts");
 
   useMetronomePrefsStore.getState().setters.setBpm(132);
   useMetronomePrefsStore.getState().setters.setTimeSig("5/4");
@@ -543,14 +597,14 @@ test("metronome prefs setters and engine reset semantics remain distinct", async
   assert.equal(useMetronomePrefsStore.getState().randomizeMode, "both");
 });
 
-test("theory and workflow action names and behaviors remain stable", async () => {
+void test("theory and workflow action names and behaviors remain stable", async () => {
   storage.clear();
-  const { useTheoryStore } = await importFresh(
-    "@features/theory/store/useTheoryStore.js",
+  const { useTheoryStore } = await importFresh<typeof TheoryStoreModule>(
+    "@features/theory/store/useTheoryStore.ts",
   );
-  const { useInstrumentWorkflowStore } = await importFresh(
-    "@features/instrument/store/useInstrumentWorkflowStore.js",
-  );
+  const { useInstrumentWorkflowStore } = await importFresh<
+    typeof InstrumentWorkflowStoreModule
+  >("@features/instrument/store/useInstrumentWorkflowStore.ts");
 
   const theoryActions = useTheoryStore.getState();
   assert.equal(typeof theoryActions.setSystemId, "function");
@@ -580,13 +634,13 @@ test("theory and workflow action names and behaviors remain stable", async () =>
   assert.equal(typeof workflowActions.setManagerOpen, "function");
   assert.equal(typeof workflowActions.setPendingPresetName, "function");
 
-  workflowActions.setCustomTunings([{ name: "Custom A" }]);
+  workflowActions.setCustomTunings([customPack("Custom A")]);
   workflowActions.setCustomTunings((draft) => {
-    draft.push({ name: "Custom B" });
+    draft.push(customPack("Custom B"));
   });
   workflowActions.updateCustomTunings((draft) => {
-    draft.push({ name: "Custom C", meta: { id: "custom-c" } });
-    draft.push({ name: "NameOnly Pack" });
+    draft.push(customPack("Custom C", { id: "custom-c" }));
+    draft.push(customPack("NameOnly Pack"));
   });
   workflowActions.setSelectedPreset("Custom B");
   workflowActions.setQueuedPresetName("Custom B");
@@ -605,7 +659,7 @@ test("theory and workflow action names and behaviors remain stable", async () =>
   );
 });
 
-test("resetAllStores restores defaults and clears only app-owned keys", async () => {
+void test("resetAllStores restores defaults and clears only app-owned keys", async () => {
   storage.clear();
   sessionStorage.clear();
   setActiveWindowId("window-main");
@@ -620,24 +674,32 @@ test("resetAllStores restores defaults and clears only app-owned keys", async ()
     JSON.stringify({ "12-TET:6": ["E", "A", "D", "G", "B", "E"] }),
   );
 
-  const { resetAllStores } = await importFresh("@shared/lib/resetAllStores.js");
+  const { resetAllStores } = await importFresh<typeof ResetAllStoresModule>(
+    "@shared/lib/resetAllStores.ts",
+  );
   const { useDisplayPrefsStore } =
-    await import("@features/display/store/useDisplayPrefsStore.js");
+    await import("@features/display/store/useDisplayPrefsStore");
   const { useMetronomePrefsStore } =
-    await import("@features/practice/store/useMetronomePrefsStore.js");
+    await import("@features/practice/store/useMetronomePrefsStore");
   const { useInstrumentCoreStore } =
-    await import("@features/instrument/store/useInstrumentCoreStore.js");
+    await import("@features/instrument/store/useInstrumentCoreStore");
   const { useInstrumentWorkflowStore } =
-    await import("@features/instrument/store/useInstrumentWorkflowStore.js");
+    await import("@features/instrument/store/useInstrumentWorkflowStore");
   const { useMetronomeEngineStore } =
-    await import("@features/practice/store/useMetronomeEngineStore.js");
+    await import("@features/practice/store/useMetronomeEngineStore");
   const { useTheoryStore } =
-    await import("@features/theory/store/useTheoryStore.js");
+    await import("@features/theory/store/useTheoryStore");
   const { useThemeStore } =
-    await import("@features/display/store/useThemeStore.js");
+    await import("@features/display/store/useThemeStore");
 
-  useDisplayPrefsStore.getState().setPrefs({ accidental: "flat", dotSize: 20 });
-  useMetronomePrefsStore.getState().setPrefs({ bpm: 132, timeSig: "5/4" });
+  useDisplayPrefsStore.getState().setPrefs((draft) => {
+    draft.accidental = "flat";
+    draft.dotSize = 20;
+  });
+  useMetronomePrefsStore.getState().setPrefs((draft) => {
+    draft.bpm = 132;
+    draft.timeSig = "5/4";
+  });
   useMetronomePrefsStore.getState().setRandomizeMode("key");
   useMetronomeEngineStore.getState().setIsPlaying(true);
   useMetronomeEngineStore.getState().setCurrentBeat(3);
@@ -647,7 +709,7 @@ test("resetAllStores restores defaults and clears only app-owned keys", async ()
   useInstrumentCoreStore.getState().setTuning(["D", "A", "D", "G", "A", "D"]);
   useInstrumentWorkflowStore
     .getState()
-    .setCustomTunings([{ name: "Custom X" }]);
+    .setCustomTunings([customPack("Custom X")]);
   useInstrumentWorkflowStore.getState().setManagerOpen(true);
   useTheoryStore.getState().setSystemId("24-TET");
   useTheoryStore.getState().setRoot("D");
@@ -687,7 +749,7 @@ test("resetAllStores restores defaults and clears only app-owned keys", async ()
   assert.equal(storage.getItem("tv.random"), "keep-me-too");
 });
 
-test("resetAllStores only clears instrument scoped keys for the active window", async () => {
+void test("resetAllStores only clears instrument scoped keys for the active window", async () => {
   storage.clear();
   sessionStorage.clear();
 
@@ -715,7 +777,9 @@ test("resetAllStores only clears instrument scoped keys for the active window", 
   );
   storage.setItem(STORAGE_KEYS.CUSTOM_TUNINGS, JSON.stringify({ state: [] }));
 
-  const { resetAllStores } = await importFresh("@shared/lib/resetAllStores.js");
+  const { resetAllStores } = await importFresh<typeof ResetAllStoresModule>(
+    "@shared/lib/resetAllStores.ts",
+  );
   resetAllStores();
 
   assert.equal(
@@ -737,24 +801,32 @@ test("resetAllStores only clears instrument scoped keys for the active window", 
   assert.equal(storage.getItem(STORAGE_KEYS.CUSTOM_TUNINGS), null);
 });
 
-test("generated immer setters preserve non-target keys on full-store drafts", async () => {
+void test("generated immer setters preserve non-target keys on full-store drafts", async () => {
   storage.clear();
-  const { useTheoryStore } = await importFresh(
-    "@features/theory/store/useTheoryStore.js",
+  const { useTheoryStore } = await importFresh<typeof TheoryStoreModule>(
+    "@features/theory/store/useTheoryStore.ts",
   );
-  const { useInstrumentWorkflowStore } = await importFresh(
-    "@features/instrument/store/useInstrumentWorkflowStore.js",
-  );
+  const { useInstrumentWorkflowStore } = await importFresh<
+    typeof InstrumentWorkflowStoreModule
+  >("@features/instrument/store/useInstrumentWorkflowStore.ts");
 
-  useTheoryStore.setState({ extraTheoryKey: "keep-me" });
+  const extraTheoryState: Record<string, unknown> = {
+    extraTheoryKey: "keep-me",
+  };
+  useTheoryStore.setState(extraTheoryState);
   useTheoryStore.getState().setSystemId("24-TET");
   const theoryState = useTheoryStore.getState();
   assert.equal(theoryState.systemId, "24-TET");
+  assert.ok("extraTheoryKey" in theoryState);
   assert.equal(theoryState.extraTheoryKey, "keep-me");
 
-  useInstrumentWorkflowStore.setState({ extraWorkflowKey: "keep-me-too" });
+  const extraWorkflowState: Record<string, unknown> = {
+    extraWorkflowKey: "keep-me-too",
+  };
+  useInstrumentWorkflowStore.setState(extraWorkflowState);
   useInstrumentWorkflowStore.getState().setSelectedPreset("Factory default");
   const workflowState = useInstrumentWorkflowStore.getState();
   assert.equal(workflowState.selectedPreset, "Factory default");
+  assert.ok("extraWorkflowKey" in workflowState);
   assert.equal(workflowState.extraWorkflowKey, "keep-me-too");
 });

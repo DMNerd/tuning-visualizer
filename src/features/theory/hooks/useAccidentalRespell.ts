@@ -1,7 +1,29 @@
 import { useEffect, useRef } from "react";
-import { useSystemNoteNames } from "@features/theory/hooks/useSystemNoteNames";
+import {
+  useSystemNoteNames,
+  type NameForPc,
+  type NoteAccidental,
+  type NoteNaming,
+  type PcFromName,
+  type TuningSystem,
+} from "@features/theory/hooks/useSystemNoteNames";
 
-export function normalizeNameForSystem(pc, nameForPc, sysNames) {
+type StringUpdater = (updater: (prev: string) => string) => void;
+
+export interface AccidentalRespellOptions {
+  system: TuningSystem;
+  accidental: NoteAccidental;
+  noteNaming: NoteNaming;
+  setRoot: StringUpdater;
+  setTuning: (updater: (prev: string[]) => string[]) => void;
+  setChordRoot: StringUpdater;
+}
+
+export function normalizeNameForSystem(
+  pc: number,
+  nameForPc: NameForPc,
+  sysNames: readonly string[],
+): string {
   const candidate = nameForPc(pc);
   if (sysNames.includes(candidate)) return candidate;
   if (sysNames.length > 0) {
@@ -18,8 +40,8 @@ export function useAccidentalRespell({
   setRoot,
   setTuning,
   setChordRoot,
-}) {
-  const prevPcFromNameRef = useRef(null);
+}: AccidentalRespellOptions) {
+  const prevPcFromNameRef = useRef<PcFromName | null>(null);
   const prevSystemRef = useRef(system);
   const { pcFromName, nameForPc, sysNames } = useSystemNoteNames(
     system,
@@ -42,7 +64,7 @@ export function useAccidentalRespell({
     const parsePrevName = systemChanged
       ? pcFromName
       : (prevPcFromNameRef.current ?? pcFromName);
-    const normalizeName = (pc) =>
+    const normalizeName = (pc: number) =>
       normalizeNameForSystem(pc, nameForPc, sysNames);
 
     setRoot((prev) => {

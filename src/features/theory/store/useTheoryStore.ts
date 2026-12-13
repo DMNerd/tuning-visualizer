@@ -13,22 +13,78 @@ import {
   createScopedStorage,
   getLocalStorage,
 } from "@shared/lib/storage/scopedStorage";
-import { makeImmerSetters } from "@shared/lib/makeImmerSetters";
+import {
+  makeImmerSetters,
+  type SetterFunction,
+} from "@shared/lib/makeImmerSetters";
 import { createLegacyKeyCleanup } from "@shared/lib/storage/legacyKeyCleanup";
 
-function isNonEmptyString(value) {
+export interface TheoryState {
+  systemId: string;
+  root: string;
+  scale: string;
+  isHydrated: boolean;
+  chordRoot: string;
+  chordType: string;
+  showChord: boolean;
+  hideNonChord: boolean;
+  chordCapoRelative: boolean;
+  chordIgnoresScale: boolean;
+  chordFinderActive: boolean;
+  pickedPcs: number[];
+  setSystemId: SetterFunction<TheoryState, "systemId">;
+  setRoot: SetterFunction<TheoryState, "root">;
+  setScale: SetterFunction<TheoryState, "scale">;
+  setChordRoot: SetterFunction<TheoryState, "chordRoot">;
+  setChordType: SetterFunction<TheoryState, "chordType">;
+  setHydrated: (isHydrated?: boolean) => void;
+  setShowChord: (value?: unknown) => void;
+  setHideNonChord: (value?: unknown) => void;
+  setChordCapoRelative: (value?: unknown) => void;
+  setChordIgnoresScale: (value?: unknown) => void;
+  setChordFinderActive: (value?: unknown) => void;
+  togglePickedPc: (pc: number) => void;
+  clearPickedPcs: () => void;
+  resetTheory: () => void;
+}
+
+type TheoryFlagKey =
+  | "showChord"
+  | "hideNonChord"
+  | "chordCapoRelative"
+  | "chordIgnoresScale"
+  | "chordFinderActive";
+
+type PersistedTheory = Partial<
+  Pick<TheoryState, "systemId" | "root" | "scale">
+>;
+
+interface LegacyTheoryPrefs {
+  systemId: string;
+  root: string;
+  found: boolean;
+}
+
+function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-function hasValidPersistedTheory(persistedState) {
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object"
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function hasValidPersistedTheory(persistedState: unknown): boolean {
+  const record = asRecord(persistedState);
   return !!(
-    persistedState &&
-    isNonEmptyString(persistedState.systemId) &&
-    isNonEmptyString(persistedState.root)
+    record &&
+    isNonEmptyString(record.systemId) &&
+    isNonEmptyString(record.root)
   );
 }
 
-function readLegacyTheoryPrefs() {
+function readLegacyTheoryPrefs(): LegacyTheoryPrefs {
   const storage = getLocalStorage();
   if (!storage) {
     return { systemId: SYSTEM_DEFAULT, root: ROOT_DEFAULT, found: false };
@@ -55,19 +111,28 @@ const legacyTheoryKeyCleanup = createLegacyKeyCleanup([
 // Precedence: fully valid persisted payload, then legacy key, then this
 // field's persisted value if it is itself valid, then the default. Blank or
 // non-string persisted values are never used.
-function resolveTheoryField(key, persisted, persistedValid, legacy, fallback) {
+function resolveTheoryField(
+  key: "systemId" | "root",
+  persisted: Record<string, unknown>,
+  persistedValid: boolean,
+  legacy: LegacyTheoryPrefs,
+  fallback: string,
+): string {
+  const persistedValue = persisted[key];
   return (
-    (persistedValid ? persisted[key] : null) ||
+    (persistedValid && isNonEmptyString(persistedValue)
+      ? persistedValue
+      : null) ||
     (legacy.found ? legacy[key] : null) ||
-    (isNonEmptyString(persisted?.[key]) ? persisted[key] : null) ||
+    (isNonEmptyString(persistedValue) ? persistedValue : null) ||
     fallback
   );
 }
 
-export const useTheoryStore = create(
+export const useTheoryStore = create<TheoryState>()(
   persist(
     immer((set) => {
-      const setWithDraft = (updater) =>
+      const setWithDraft = (updater: (draft: TheoryState) => void) =>
         set((state) => {
           updater(state);
         });
@@ -77,9 +142,9 @@ export const useTheoryStore = create(
         "scale",
         "chordRoot",
         "chordType",
-      ]);
+      ] as const);
       // Explicit boolean sets the flag; anything else toggles it.
-      const setOrToggle = (key) => (value) =>
+      const setOrToggle = (key: TheoryFlagKey) => (value?: unknown) =>
         set((state) => {
           state[key] = typeof value === "boolean" ? value : !state[key];
         });
@@ -98,7 +163,7 @@ export const useTheoryStore = create(
         chordIgnoresScale: false,
         // Chord finder ("What's this chord?") — session-only, not persisted.
         chordFinderActive: false,
-        pickedPcs: [],
+        pickedPcs: [] as number[],
         ...baseSetters,
         setHydrated: (isHydrated = true) =>
           set((state) => {
@@ -154,12 +219,12 @@ export const useTheoryStore = create(
         legacyTheoryKeyCleanup.mark();
 
         return {
-          ...persistedState,
+          ...asRecord(persistedState),
           systemId: legacy.systemId,
           root: legacy.root,
         };
       },
-      partialize: (state) => ({
+      partialize: (state): PersistedTheory => ({
         systemId: state.systemId,
         root: state.root,
         scale: state.scale,
@@ -168,22 +233,23 @@ export const useTheoryStore = create(
         if (!persisted) {
           return current;
         }
+        const persistedRecord = asRecord(persisted) ?? {};
         const legacy = readLegacyTheoryPrefs();
         if (legacy.found) legacyTheoryKeyCleanup.mark();
         const persistedValid = hasValidPersistedTheory(persisted);
         return {
           ...current,
-          ...persisted,
+          ...persistedRecord,
           systemId: resolveTheoryField(
             "systemId",
-            persisted,
+            persistedRecord,
             persistedValid,
             legacy,
             SYSTEM_DEFAULT,
           ),
           root: resolveTheoryField(
             "root",
-            persisted,
+            persistedRecord,
             persistedValid,
             legacy,
             ROOT_DEFAULT,
@@ -199,7 +265,7 @@ export const useTheoryStore = create(
   ),
 );
 
-export const selectTheoryState = (state) => ({
+export const selectTheoryState = (state: TheoryState) => ({
   systemId: state.systemId,
   root: state.root,
   scale: state.scale,
@@ -213,7 +279,7 @@ export const selectTheoryState = (state) => ({
   pickedPcs: state.pickedPcs,
 });
 
-export const selectTheoryActions = (state) => ({
+export const selectTheoryActions = (state: TheoryState) => ({
   setSystemId: state.setSystemId,
   setRoot: state.setRoot,
   setScale: state.setScale,
@@ -229,15 +295,19 @@ export const selectTheoryActions = (state) => ({
   resetTheory: state.resetTheory,
 });
 
-export const selectTheorySystemId = (state) => state.systemId;
-export const selectTheoryRoot = (state) => state.root;
-export const selectTheoryScale = (state) => state.scale;
-export const selectTheoryChordRoot = (state) => state.chordRoot;
-export const selectTheoryChordType = (state) => state.chordType;
-export const selectTheoryShowChord = (state) => state.showChord;
-export const selectTheoryHideNonChord = (state) => state.hideNonChord;
-export const selectTheoryChordCapoRelative = (state) => state.chordCapoRelative;
-export const selectTheoryChordIgnoresScale = (state) => state.chordIgnoresScale;
-export const selectTheoryChordFinderActive = (state) => state.chordFinderActive;
-export const selectTheoryPickedPcs = (state) => state.pickedPcs;
-export const selectTheoryIsHydrated = (state) => state.isHydrated;
+export const selectTheorySystemId = (state: TheoryState) => state.systemId;
+export const selectTheoryRoot = (state: TheoryState) => state.root;
+export const selectTheoryScale = (state: TheoryState) => state.scale;
+export const selectTheoryChordRoot = (state: TheoryState) => state.chordRoot;
+export const selectTheoryChordType = (state: TheoryState) => state.chordType;
+export const selectTheoryShowChord = (state: TheoryState) => state.showChord;
+export const selectTheoryHideNonChord = (state: TheoryState) =>
+  state.hideNonChord;
+export const selectTheoryChordCapoRelative = (state: TheoryState) =>
+  state.chordCapoRelative;
+export const selectTheoryChordIgnoresScale = (state: TheoryState) =>
+  state.chordIgnoresScale;
+export const selectTheoryChordFinderActive = (state: TheoryState) =>
+  state.chordFinderActive;
+export const selectTheoryPickedPcs = (state: TheoryState) => state.pickedPcs;
+export const selectTheoryIsHydrated = (state: TheoryState) => state.isHydrated;

@@ -19,7 +19,7 @@ export function encodeBase64UrlBytes(bytes: Uint8Array): string {
   return base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-export function decodeBase64UrlBytes(input: string): Uint8Array | null {
+export function decodeBase64UrlBytes(input: unknown): Uint8Array | null {
   if (typeof input !== "string" || !input) return null;
 
   try {
@@ -35,7 +35,7 @@ export function encodeBase64Url(input: string): string {
   return encodeBase64UrlBytes(new TextEncoder().encode(input));
 }
 
-export function decodeBase64Url(input: string): string | null {
+export function decodeBase64Url(input: unknown): string | null {
   const bytes = decodeBase64UrlBytes(input);
   if (!bytes) return null;
 

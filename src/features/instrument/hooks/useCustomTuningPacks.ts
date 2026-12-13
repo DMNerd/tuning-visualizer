@@ -4,20 +4,40 @@ import { useShallow } from "zustand/react/shallow";
 import { slug } from "@features/export";
 import i18n from "@shared/i18n";
 import { withToastPromise } from "@shared/lib/toast";
+import { isReadonlyArray } from "@shared/lib/isReadonlyArray";
+import { toast } from "react-hot-toast";
+import { showUndoToast } from "@shared/ui/undoToast";
+import type { BoardMeta, StringMeta } from "@domain/meta/meta";
 import {
   useInstrumentWorkflowStore,
   selectInstrumentWorkflowActions,
   selectWorkflowEditorState,
   selectWorkflowManagerOpen,
   selectWorkflowPendingPresetName,
+  type CustomTuningPack,
 } from "@features/instrument/store/useInstrumentWorkflowStore";
-import {
-  resolvePackKey,
-  resolvePackLabel,
-} from "@features/instrument/model/packNaming";
+import { resolvePackKey } from "@features/instrument/model/packNaming";
+import type {
+  SaveCustomTuningOptions,
+  TuningIO,
+} from "@features/instrument/hooks/useTuningIO";
+
+export type CustomTuningPacksInput = {
+  getCurrentTuningPack: TuningIO["getCurrentTuningPack"];
+  saveCustomTuning: TuningIO["saveCustomTuning"];
+  deleteCustomTuning: TuningIO["deleteCustomTuning"];
+  tuning: string[];
+  stringMeta: StringMeta[] | null;
+  boardMeta: BoardMeta | null;
+  customTunings: readonly CustomTuningPack[];
+  customPresetNames: readonly string[];
+  selectedPreset: string;
+  queuePresetByName: (name: string | null) => void;
+};
+
+export type CustomPackEditor = ReturnType<typeof useCustomTuningPacks>;
 
 export function useCustomTuningPacks({
-  confirm,
   getCurrentTuningPack,
   saveCustomTuning,
   deleteCustomTuning,
@@ -28,7 +48,7 @@ export function useCustomTuningPacks({
   customPresetNames,
   selectedPreset,
   queuePresetByName,
-}) {
+}: CustomTuningPacksInput) {
   const editorState = useInstrumentWorkflowStore(selectWorkflowEditorState);
   const isManagerOpen = useInstrumentWorkflowStore(selectWorkflowManagerOpen);
   const pendingPresetName = useInstrumentWorkflowStore(
@@ -37,22 +57,12 @@ export function useCustomTuningPacks({
   const { setEditorState, setManagerOpen, setPendingPresetName } =
     useInstrumentWorkflowStore(useShallow(selectInstrumentWorkflowActions));
 
-  const confirmRef = useLatest(confirm);
   const getCurrentTuningPackRef = useLatest(getCurrentTuningPack);
   const saveCustomTuningRef = useLatest(saveCustomTuning);
   const deleteCustomTuningRef = useLatest(deleteCustomTuning);
   const queuePresetByNameRef = useLatest(queuePresetByName);
 
   const isMounted = useMountedState();
-
-  // Proceeds without prompting when no confirm function was supplied.
-  const confirmIfAvailable = useCallback(
-    (options) =>
-      typeof confirmRef.current === "function"
-        ? confirmRef.current(options)
-        : true,
-    [confirmRef],
-  );
 
   const openCreate = useCallback(() => {
     if (typeof getCurrentTuningPackRef.current !== "function") return;
@@ -69,7 +79,7 @@ export function useCustomTuningPacks({
     if (!Array.isArray(customPresetNames)) return;
     if (!customPresetNames.includes(selectedPreset)) return;
 
-    const existing = Array.isArray(customTunings)
+    const existing = isReadonlyArray<CustomTuningPack>(customTunings)
       ? customTunings.find((pack) => pack?.name === selectedPreset)
       : null;
     if (!existing) return;
@@ -90,7 +100,7 @@ export function useCustomTuningPacks({
   }, [setManagerOpen]);
 
   const editFromManager = useCallback(
-    (pack) => {
+    (pack: CustomTuningPack | null | undefined) => {
       if (!pack) return;
       const name = typeof pack?.name === "string" ? pack.name : null;
       setEditorState({
@@ -103,50 +113,51 @@ export function useCustomTuningPacks({
     [setEditorState, setManagerOpen],
   );
 
-  const runWithCleanup = useCallback(
-    (operation, toastConfig, toastId) =>
-      withToastPromise(
-        () => Promise.resolve(operation?.()),
-        toastConfig,
-        toastId,
-      ).then((result) => {
-        if (!isMounted()) return result;
-        queuePresetByNameRef.current?.(null);
-        setPendingPresetName(null);
-        return result;
-      }),
-    [isMounted, queuePresetByNameRef, setPendingPresetName],
-  );
-
   const deletePack = useCallback(
-    async (target) => {
+    (target: unknown) => {
       if (typeof deleteCustomTuningRef.current !== "function") return false;
       if (typeof target === "string" && !target.trim()) return false;
       if (!target) return false;
 
-      const label = resolvePackLabel(target) || i18n.t("packs.thisPack");
       const key = slug(resolvePackKey(target));
+      const before = useInstrumentWorkflowStore.getState().customTunings;
+      try {
+        deleteCustomTuningRef.current(target);
+      } catch {
+        toast.error(i18n.t("packs.removeError"), {
+          id: `delete-custom-${key}`,
+        });
+        return false;
+      }
+      const after = useInstrumentWorkflowStore.getState().customTunings;
+      if (isMounted()) {
+        queuePresetByNameRef.current?.(null);
+        setPendingPresetName(null);
+      }
 
-      const ok = await confirmIfAvailable({
-        title: i18n.t("packs.removeTitle"),
-        message: i18n.t("packs.removeMessage"),
-        confirmText: i18n.t("packs.removeConfirm"),
-        cancelText: i18n.t("common.cancel"),
-        toastId: `confirm-delete-${key}`,
-      });
-      if (!ok) return false;
-
-      return runWithCleanup(
-        () => deleteCustomTuningRef.current(target),
-        {
-          loading: i18n.t("packs.removeLoading", { name: label }),
-          success: i18n.t("packs.removeSuccess"),
-          error: i18n.t("packs.removeError"),
-        },
+      const removed = before.filter((pack) => !after.includes(pack));
+      showUndoToast(
+        i18n.t("packs.removeSuccess"),
+        () =>
+          useInstrumentWorkflowStore.getState().updateCustomTunings((current) =>
+            // Untouched since the delete: put the list back as it was.
+            current === after
+              ? before
+              : [
+                  ...current,
+                  ...removed.filter((pack) => !current.includes(pack)),
+                ],
+          ),
         `delete-custom-${key}`,
       );
+      return true;
     },
-    [confirmIfAvailable, deleteCustomTuningRef, runWithCleanup],
+    [
+      deleteCustomTuningRef,
+      isMounted,
+      queuePresetByNameRef,
+      setPendingPresetName,
+    ],
   );
 
   const cancelEditor = useCallback(() => {
@@ -154,7 +165,7 @@ export function useCustomTuningPacks({
   }, [setEditorState]);
 
   const submitEditor = useCallback(
-    async (pack, options = {}) => {
+    async (pack: CustomTuningPack, options: SaveCustomTuningOptions = {}) => {
       const replaceName =
         options?.replaceName ?? editorState?.originalName ?? undefined;
       const mode = editorState?.mode === "edit" ? "edit" : "create";

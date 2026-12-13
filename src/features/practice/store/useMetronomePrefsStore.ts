@@ -2,13 +2,20 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 
-import { METRONOME_DEFAULTS } from "@shared/config/appDefaults";
+import {
+  METRONOME_DEFAULTS,
+  type MetronomePrefs,
+} from "@shared/config/appDefaults";
 import { STORAGE_KEYS } from "@shared/lib/storage/storageKeys";
 import {
   createScopedStorage,
   readLegacyJSON,
 } from "@shared/lib/storage/scopedStorage";
-import { createPrefsActions } from "@shared/lib/createPrefsActions";
+import {
+  createPrefsActions,
+  type PrefsSetters,
+  type PrefsState,
+} from "@shared/lib/createPrefsActions";
 import { isPlainObject } from "@shared/lib/object";
 
 const SETTER_KEYS = [
@@ -21,36 +28,62 @@ const SETTER_KEYS = [
   "announceCountInBeforeChange",
   "timedPracticeEnabled",
   "practiceDurationMinutes",
-];
-const RANDOMIZE_MODE_DEFAULT = "both";
-const RANDOMIZE_MODES = new Set(["both", "scale", "key"]);
+] as const;
 
-function isValidRandomizeMode(value) {
+export type RandomizeMode = "both" | "scale" | "key";
+export type MetronomeSetters = PrefsSetters<MetronomePrefs, typeof SETTER_KEYS>;
+
+export type MetronomePrefsState = PrefsState<
+  MetronomePrefs,
+  typeof SETTER_KEYS
+> & {
+  randomizeMode: RandomizeMode;
+  _rehydrateRevision: number;
+  setRandomizeMode: (randomizeMode: unknown) => void;
+  resetPrefs: () => void;
+  touchMetronomePrefsState: () => void;
+};
+
+type PersistedMetronomePrefs = {
+  prefs: Partial<MetronomePrefs>;
+  randomizeMode?: unknown;
+};
+
+const RANDOMIZE_MODE_DEFAULT: RandomizeMode = "both";
+const RANDOMIZE_MODES = new Set<unknown>(["both", "scale", "key"]);
+
+function isValidRandomizeMode(value: unknown): value is RandomizeMode {
   return typeof value === "string" && RANDOMIZE_MODES.has(value);
 }
 
-function normalizeLegacyShape(persisted) {
-  if (!persisted) return null;
+function normalizeLegacyShape(
+  persisted: unknown,
+): PersistedMetronomePrefs | null {
+  if (!persisted || typeof persisted !== "object") return null;
 
-  if (persisted.prefs && typeof persisted.prefs === "object") {
-    return persisted;
+  if (
+    "prefs" in persisted &&
+    persisted.prefs &&
+    typeof persisted.prefs === "object"
+  ) {
+    return persisted as PersistedMetronomePrefs;
   }
 
-  if (typeof persisted === "object" && !Array.isArray(persisted)) {
+  if (isPlainObject(persisted)) {
     return { prefs: persisted };
   }
 
   return null;
 }
 
-function readLegacyMetronomePrefs() {
+function readLegacyMetronomePrefs(): PersistedMetronomePrefs | null {
   const parsed = readLegacyJSON(STORAGE_KEYS.METRONOME_PREFS);
   return isPlainObject(parsed) ? { prefs: parsed } : null;
 }
 
 let didHydrateLegacyMetronomePayload = false;
 
-export const useMetronomePrefsStore = create(
+export const useMetronomePrefsStore = create<MetronomePrefsState>()(
   persist(
     immer((set, get) => ({
       ...createPrefsActions(set, get, METRONOME_DEFAULTS, SETTER_KEYS),
@@ -80,7 +113,10 @@ export const useMetronomePrefsStore = create(
       storage: createJSONStorage(() => createScopedStorage()),
       migrate: (persistedState) => {
         const normalized = normalizeLegacyShape(persistedState);
-        if (normalized && !persistedState?.prefs) {
+        if (
+          normalized &&
+          !(isPlainObject(persistedState) && persistedState.prefs)
+        ) {
           didHydrateLegacyMetronomePayload = true;
         }
         return normalized;
@@ -119,11 +155,15 @@ export const useMetronomePrefsStore = create(
   ),
 );
 
-export const selectMetronomePrefs = (state) => state.prefs;
-export const selectMetronomeSetPrefs = (state) => state.setPrefs;
-export const selectMetronomeRandomizeMode = (state) => state.randomizeMode;
-export const selectMetronomeSetRandomizeMode = (state) =>
+export const selectMetronomePrefs = (state: MetronomePrefsState) => state.prefs;
+export const selectMetronomeSetPrefs = (state: MetronomePrefsState) =>
+  state.setPrefs;
+export const selectMetronomeRandomizeMode = (state: MetronomePrefsState) =>
+  state.randomizeMode;
+export const selectMetronomeSetRandomizeMode = (state: MetronomePrefsState) =>
   state.setRandomizeMode;
-export const selectMetronomeSetters = (state) => state.setters;
-export const selectMetronomeHydrateWithDefaults = (state) =>
-  state.hydrateWithDefaults;
+export const selectMetronomeSetters = (state: MetronomePrefsState) =>
+  state.setters;
+export const selectMetronomeHydrateWithDefaults = (
+  state: MetronomePrefsState,
+) => state.hydrateWithDefaults;

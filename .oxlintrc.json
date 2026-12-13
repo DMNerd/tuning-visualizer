@@ -157,7 +157,7 @@
       }
     },
     {
-      "files": ["*.config.js", "scripts/**"],
+      "files": ["*.config.{js,ts}", "scripts/**"],
       "env": {
         "browser": false,
         "node": true

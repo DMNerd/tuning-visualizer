@@ -1,4 +1,5 @@
-import { useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 
 import { useDisplayState } from "@features/display";
 import {
@@ -14,6 +15,7 @@ import { useTheoryDomain } from "@features/theory";
 import { useRoutinePlayback } from "@features/training";
 import { PanelHeader } from "@shared/ui";
 import { confirm } from "@shared/ui/confirm";
+import { useDialogStore } from "@shared/store/useDialogStore";
 import { TUNINGS } from "@domain/theory/tuning";
 import { PRESET_TUNING_META } from "@domain/presets/presets";
 import { DEFAULT_TUNINGS, PRESET_TUNINGS } from "@domain/presets/presetState";
@@ -28,13 +30,33 @@ import {
 
 import AppLayout from "@app/shell/AppLayout";
 import { AppModals, AppPanels } from "@app/shell/AppPanels";
+import ContextBreadcrumb from "@app/shell/ContextBreadcrumb";
 import StageShell from "@app/shell/StageShell";
+import ToolRail from "@app/shell/ToolRail";
+import PhoneTopBar from "@app/shell/PhoneTopBar";
+import TransportBar, { TransportPill } from "@app/shell/TransportBar";
+import { TOOL_LABEL_KEYS, useShellStore } from "@app/shell/useShellStore";
+import { usePhoneLayout } from "@app/shell/usePhoneLayout";
+import CommandPaletteContainer from "@app/shell/palette/CommandPaletteContainer";
+import PaletteButton from "@app/shell/palette/PaletteButton";
 import ToastProvider from "@app/providers/ToastProvider";
 import { useAppOrchestration } from "@app/hooks/useAppOrchestration";
 import { useAppPanelModels } from "@app/hooks/useAppPanelModels";
 
 export default function App() {
-  const boardRef = useRef(null);
+  const { t } = useTranslation();
+  const activeTool = useShellStore((state) => state.activeTool);
+  const setActiveTool = useShellStore((state) => state.setActiveTool);
+  const toggleTool = useShellStore((state) => state.toggleTool);
+  const inspectorOpen = useShellStore((state) => state.inspectorOpen);
+  const setInspectorOpen = useShellStore((state) => state.setInspectorOpen);
+  const closeInspector = useCallback(
+    () => setInspectorOpen(false),
+    [setInspectorOpen],
+  );
+  const isPhone = usePhoneLayout();
+  const showDialog = useDialogStore((state) => state.showDialog);
+  const boardRef = useRef<SVGSVGElement>(null);
 
   const {
     display: {
@@ -46,7 +68,7 @@ export default function App() {
     themeState,
     stage: stageState,
   } = useDisplayState(DISPLAY_DEFAULTS);
-  const { value: theme, setTheme, mode: themeMode } = themeState;
+  const { value: theme, setTheme } = themeState;
   const { stageRef, isFs, toggleFs } = stageState;
 
   const theoryDomain = useTheoryDomain({
@@ -68,7 +90,6 @@ export default function App() {
     presetMeta: PRESET_TUNING_META,
     defaultTunings: DEFAULT_TUNINGS,
     presetTunings: PRESET_TUNINGS,
-    confirm,
     noteNaming: displayPrefs.noteNaming,
   });
   const { instrumentState, instrumentDerived, capo } = instrumentDomain;
@@ -165,7 +186,7 @@ export default function App() {
     boardRef,
     shareState,
     tunings: TUNINGS,
-    themeMode,
+    instrumentModel: instrumentControlModel,
     root: theoryDomain.system.root,
     scale: theoryDomain.scale.scale,
     accidental: displayPrefs.accidental,
@@ -185,7 +206,53 @@ export default function App() {
     exporters: { downloadPNG, downloadSVG, printFretboard },
   });
 
-  const header = <PanelHeader theme={theme} setTheme={setTheme} />;
+  const { chordType, showChord, setChordType, setShowChord } =
+    theoryDomain.chord;
+  const selectChordType = useCallback(
+    (type: string) => {
+      setChordType(type);
+      setShowChord(true);
+    },
+    [setChordType, setShowChord],
+  );
+  const chordSymbol = showChord
+    ? `${theoryPanel.controlModel.meta.transposedChordRoot ?? theoryDomain.chord.chordRoot}${chordType === "M" ? "" : chordType}`
+    : null;
+
+  const header = (
+    <PanelHeader
+      theme={theme}
+      setTheme={setTheme}
+      search={<PaletteButton />}
+      actions={
+        <button
+          type="button"
+          className="inline-flex h-[34px] shrink-0 cursor-pointer items-center justify-center rounded-control border-0 bg-root px-3.5 font-sans text-body font-semibold text-on-root transition-[filter] duration-200 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          aria-haspopup="dialog"
+          onClick={() => showDialog("share")}
+        >
+          {t("shell.share")}
+        </button>
+      }
+    >
+      <ContextBreadcrumb
+        strings={instrumentState.strings}
+        presetName={instrumentDomain.presets.selectedPreset}
+        systemId={theoryDomain.system.systemId}
+        root={theoryDomain.system.root}
+        scale={theoryDomain.scale.scale}
+        chordSymbol={chordSymbol}
+      />
+    </PanelHeader>
+  );
+  const rail = (
+    <ToolRail
+      activeTool={activeTool}
+      onSelect={isPhone ? toggleTool : setActiveTool}
+      isPhone={isPhone}
+      sheetOpen={inspectorOpen}
+    />
+  );
   const stage = useMemo(
     () => (
       <StageShell
@@ -193,17 +260,16 @@ export default function App() {
         stageRef={stageRef}
         isFs={isFs}
         toggleFs={toggleFs}
-        resetAll={resetAll}
-        showPracticeHud={orchestration.showPracticeHud}
         displayPrefs={displayPrefs}
+        setShow={displaySetters.setShow}
         theoryDomain={theoryDomain}
         theoryPanel={theoryPanel}
+        chordSymbol={chordSymbol}
         instrumentState={instrumentState}
         drawFrets={drawFrets}
         boardMeta={boardMeta}
         capo={capo}
         onResetCapo={orchestration.onResetCapo}
-        routinePlayback={routinePlayback}
       />
     ),
     [
@@ -211,23 +277,50 @@ export default function App() {
       stageRef,
       isFs,
       toggleFs,
-      resetAll,
-      orchestration.showPracticeHud,
       displayPrefs,
+      displaySetters.setShow,
       theoryDomain,
       theoryPanel,
+      chordSymbol,
       instrumentState,
       drawFrets,
       boardMeta,
       capo,
       orchestration.onResetCapo,
-      routinePlayback,
     ],
+  );
+
+  const { actions: metronomeActions, meta: metronomeMeta } =
+    metronomeControlModel;
+  const phoneHeader = (
+    <PhoneTopBar
+      root={theoryDomain.system.root}
+      scale={theoryDomain.scale.scale}
+      presetName={instrumentDomain.presets.selectedPreset}
+      systemId={theoryDomain.system.systemId}
+      chordSymbol={chordSymbol}
+      transport={
+        <TransportPill
+          toggleMetronome={metronomeActions.toggleMetronome}
+          routinePlayback={routinePlayback}
+        />
+      }
+    />
+  );
+  const transport = (
+    <TransportBar
+      actions={metronomeActions}
+      timeSignatures={metronomeMeta.timeSignatures}
+      routinePlayback={routinePlayback}
+      accidental={displayPrefs.accidental}
+      noteNaming={displayPrefs.noteNaming}
+    />
   );
 
   const controls = useMemo(
     () => (
       <AppPanels
+        activeTool={activeTool}
         instrumentPanel={instrumentPanel}
         instrumentControlModel={instrumentControlModel}
         theoryPanel={theoryPanel}
@@ -236,12 +329,14 @@ export default function App() {
         displayPrefs={displayPrefs}
         resetDisplay={resetDisplay}
         displayControlModel={displayControlModel}
+        resetAll={resetAll}
         exportPanel={exportCustomDomain.exportPanel}
         routinePlayback={routinePlayback}
         routineLiveDefaults={routineLiveDefaults}
       />
     ),
     [
+      activeTool,
       instrumentPanel,
       instrumentControlModel,
       theoryPanel,
@@ -250,19 +345,50 @@ export default function App() {
       displayPrefs,
       resetDisplay,
       displayControlModel,
+      resetAll,
       exportCustomDomain.exportPanel,
       routinePlayback,
       routineLiveDefaults,
     ],
   );
 
-  const modals = <AppModals modalPanel={exportCustomDomain.modalPanel} />;
+  const modals = (
+    <>
+      <AppModals
+        modalPanel={exportCustomDomain.modalPanel}
+        sharePanel={exportCustomDomain.exportPanel}
+      />
+      <CommandPaletteContainer
+        scales={theoryDomain.scale.scaleOptions}
+        currentScale={theoryDomain.scale.scale}
+        onSelectScale={theoryDomain.scale.setScale}
+        presetNames={instrumentDomain.presets.mergedPresetNames}
+        customPresetNames={instrumentDomain.presets.customPresetNames}
+        currentPreset={instrumentDomain.presets.selectedPreset}
+        onSelectPreset={instrumentDomain.presets.setPreset}
+        divisions={theoryDomain.system.system.divisions}
+        chordRoot={
+          theoryPanel.controlModel.meta.transposedChordRoot ??
+          theoryDomain.chord.chordRoot
+        }
+        chordType={chordType}
+        showChord={showChord}
+        onSelectChordType={selectChordType}
+      />
+    </>
+  );
 
   return (
     <AppLayout
-      header={header}
+      topBar={isPhone ? phoneHeader : header}
+      rail={rail}
       stage={stage}
-      controls={controls}
+      inspector={controls}
+      inspectorLabel={t(TOOL_LABEL_KEYS[activeTool])}
+      isPhone={isPhone}
+      inspectorOpen={inspectorOpen}
+      onCloseInspector={closeInspector}
+      transport={isPhone ? undefined : transport}
       modals={modals}
       toaster={<ToastProvider />}
     />

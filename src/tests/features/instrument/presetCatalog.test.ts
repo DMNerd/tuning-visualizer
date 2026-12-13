@@ -31,7 +31,7 @@ function build(overrides = {}) {
   });
 }
 
-test("buildPresetCatalog lists every string count, sorted ascending", () => {
+void test("buildPresetCatalog lists every string count, sorted ascending", () => {
   const catalog = build();
   assert.deepEqual(
     catalog.map((entry) => entry.key),
@@ -45,7 +45,7 @@ test("buildPresetCatalog lists every string count, sorted ascending", () => {
   );
 });
 
-test("buildPresetCatalog keeps same-named presets separate per string count", () => {
+void test("buildPresetCatalog keeps same-named presets separate per string count", () => {
   const catalog = build();
   const standards = catalog.filter((entry) => entry.name === "Standard");
   assert.deepEqual(
@@ -54,7 +54,7 @@ test("buildPresetCatalog keeps same-named presets separate per string count", ()
   );
 });
 
-test("buildPresetCatalog uses the merged map for the current string count", () => {
+void test("buildPresetCatalog uses the merged map for the current string count", () => {
   const catalog = build({
     currentPresetMap: { "Saved default": ["D", "A", "D", "G", "B", "E"] },
   });
@@ -65,7 +65,7 @@ test("buildPresetCatalog uses the merged map for the current string count", () =
   );
 });
 
-test("buildPresetCatalog adds custom packs of other counts with a matching EDO", () => {
+void test("buildPresetCatalog adds custom packs of other counts with a matching EDO", () => {
   const catalog = build({
     customTunings: [
       {

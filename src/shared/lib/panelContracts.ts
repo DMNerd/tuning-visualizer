@@ -1,48 +1,42 @@
-/**
- * Shared panel contracts for App container boundaries.
- * These are documentation-first typedefs for grouped props.
- */
+import type { RefObject } from "react";
 
-/**
- * @typedef {Object} InstrumentPanelContract
- * @property {Object} state
- * @property {Object} preset
- * @property {Object} handlers
- * @property {Object} reset
- */
+// Shared panel contracts for App container boundaries (grouped props).
 
-/**
- * @typedef {Object} TheoryPanelContract
- * @property {Object} system
- * @property {Object} scale
- * @property {Object} chord
- * @property {Object} randomize
- * @property {Object} reset
- */
+export interface InstrumentPanelContract {
+  state: object;
+  preset: object;
+  handlers: object;
+  reset: object;
+}
 
-/**
- * @typedef {Object} PracticePanelContract
- * @property {Object} metronome
- * @property {Object} controls
- * @property {Object} reset
- */
+export interface TheoryPanelContract {
+  system: object;
+  scale: object;
+  chord: object;
+  randomize: object;
+  reset: object;
+}
 
-/**
- * @typedef {Object} ExportPanelContract
- * @property {string} fileBase
- * @property {import('react').RefObject<HTMLElement>} boardRef
- * @property {Object} exporters
- * @property {Object} packActions
- */
+export interface PracticePanelContract {
+  metronome: object;
+  controls: object;
+  reset: object;
+}
 
-/**
- * @typedef {Object} CustomTuningModalsContract
- * @property {Object} modal
- * @property {Array} customTunings
- * @property {Object} systems
- * @property {string} themeMode
- * @property {Object} handlers
- */
+export interface ExportPanelContract {
+  fileBase: string;
+  boardRef: RefObject<HTMLElement | null>;
+  exporters: object;
+  packActions: object;
+}
+
+export interface CustomTuningModalsContract {
+  modal: object;
+  customTunings: unknown[];
+  systems: object;
+  themeMode: string;
+  handlers: object;
+}
 
 export const PANEL_CONTRACTS = Object.freeze({
   instrument: "InstrumentPanelContract",
@@ -50,4 +44,7 @@ export const PANEL_CONTRACTS = Object.freeze({
   practice: "PracticePanelContract",
   export: "ExportPanelContract",
   customTuningModals: "CustomTuningModalsContract",
-});
+} as const);
+
+export type PanelContractName =
+  (typeof PANEL_CONTRACTS)[keyof typeof PANEL_CONTRACTS];

@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildTheoryControlModel } from "@features/theory/model/controlModel";
+import {
+  buildTheoryControlModel,
+  type TheoryControlChordInput,
+} from "@features/theory/model/controlModel";
 import { resolveCapoRelativeChordRootPc } from "@domain/theory/capoChords";
 import { buildChordFit } from "@features/theory/model/theoryPanelModel";
 
@@ -22,15 +25,25 @@ const NOTE_NAMES_12 = [
 const MAJOR_12 = [0, 2, 4, 5, 7, 9, 11];
 const noop = () => {};
 
+interface BuildModelOptions {
+  divisions?: number;
+  sysNames?: string[];
+  nameForPc?: (pc: number) => string;
+  rootName?: string;
+  scalePcs?: number[];
+  chord?: Partial<TheoryControlChordInput>;
+  capo?: { capoFret?: number };
+}
+
 function buildModel({
   divisions = 12,
   sysNames = NOTE_NAMES_12,
-  nameForPc = (pc) => sysNames[pc],
+  nameForPc = (pc: number) => sysNames[pc],
   rootName = sysNames[0],
   scalePcs = MAJOR_12,
   chord = {},
   capo,
-} = {}) {
+}: BuildModelOptions = {}) {
   return buildTheoryControlModel({
     system: {
       system: { divisions },
@@ -43,7 +56,7 @@ function buildModel({
       setRoot: noop,
       scale: "Major",
       setScale: noop,
-      scaleOptions: [{ label: "Major", pcs: scalePcs }],
+      scaleOptions: [{ label: "Major", systemId: "12-TET", pcs: scalePcs }],
       intervals: scalePcs,
     },
     chord: {
@@ -55,6 +68,11 @@ function buildModel({
       setShowChord: noop,
       hideNonChord: false,
       setHideNonChord: noop,
+      setChordCapoRelative: noop,
+      setChordIgnoresScale: noop,
+      setChordFinderActive: noop,
+      togglePickedPc: noop,
+      clearPickedPcs: noop,
       chordRootIx: 0,
       ...chord,
     },
@@ -75,21 +93,26 @@ function buildModel({
 
 const capoRelative = { chordCapoRelative: true, setChordCapoRelative: noop };
 
+function pcsOf(pcs: Set<number> | null | undefined) {
+  assert.ok(pcs);
+  return [...pcs];
+}
+
 // Capo-relative major triad (C E G shape) with fresh pitch-class sets.
-const capoTriadChord = (extra = {}) => ({
+const capoTriadChord = (extra: Partial<TheoryControlChordInput> = {}) => ({
   ...capoRelative,
   chordTonePcs: new Set([0, 4, 7]),
   chordOverlayPcs: new Set([0, 4, 7]),
   ...extra,
 });
 
-test("buildTheoryControlModel carries canonical chord PC set names", () => {
+void test("buildTheoryControlModel carries canonical chord PC set names", () => {
   const chordTonePcs = new Set([0, 4, 7]);
   const chordOverlayPcs = new Set([0, 4, 7]);
 
   const model = buildModel({
     sysNames: ["C", "D", "E", "F", "G", "A", "B"],
-    nameForPc: (pc) => `N${pc}`,
+    nameForPc: (pc: number) => `N${pc}`,
     chord: { chordTonePcs, chordOverlayPcs },
   });
 
@@ -97,7 +120,7 @@ test("buildTheoryControlModel carries canonical chord PC set names", () => {
   assert.equal(model.meta.chordOverlayPcs, chordOverlayPcs);
 });
 
-test("buildChordFit reports warning and text when tones are outside scale", () => {
+void test("buildChordFit reports warning and text when tones are outside scale", () => {
   const fit = buildChordFit([0, 4, 7], new Set([0, 4, 10]));
 
   assert.equal(fit.inScale, 2);
@@ -107,7 +130,7 @@ test("buildChordFit reports warning and text when tones are outside scale", () =
   assert.equal(fit.text, "Chord fit: 2/3 tones in scale");
 });
 
-test("buildChordFit handles hidden overlay state without dropping chord tones", () => {
+void test("buildChordFit handles hidden overlay state without dropping chord tones", () => {
   const chordTonePcs = new Set([0, 4, 7]);
   const hiddenOverlayPcs = null;
 
@@ -119,21 +142,21 @@ test("buildChordFit handles hidden overlay state without dropping chord tones", 
   assert.equal(fit.text, "Chord fit: 3/3 tones in scale");
 });
 
-test("buildTheoryControlModel transposes capo-relative chord display and sets", () => {
+void test("buildTheoryControlModel transposes capo-relative chord display and sets", () => {
   const model = buildModel({
     chord: capoTriadChord(),
     capo: { capoFret: 2 },
   });
 
-  assert.deepEqual([...model.meta.chordTonePcs], [2, 6, 9]);
-  assert.deepEqual([...model.meta.chordOverlayPcs], [2, 6, 9]);
+  assert.deepEqual(pcsOf(model.meta.chordTonePcs), [2, 6, 9]);
+  assert.deepEqual(pcsOf(model.meta.chordOverlayPcs), [2, 6, 9]);
   assert.equal(model.meta.chordRootPc, 2);
   assert.equal(model.meta.transposedChordRoot, "D");
   assert.equal(model.meta.isChordTransposed, true);
 });
 
-test("capo-relative fretboard chord selection stores shape root and displays sounding root", () => {
-  const nameForPc = (pc) => NOTE_NAMES_12[pc];
+void test("capo-relative fretboard chord selection stores shape root and displays sounding root", () => {
+  const nameForPc = (pc: number) => NOTE_NAMES_12[pc];
   const clickedSoundingPc = 2;
   const shapeRootPc = resolveCapoRelativeChordRootPc({
     pc: clickedSoundingPc,
@@ -157,20 +180,20 @@ test("capo-relative fretboard chord selection stores shape root and displays sou
   assert.equal(model.meta.chordRootPc, clickedSoundingPc);
 });
 
-test("buildTheoryControlModel treats capo 12 as untransposed in 12-TET", () => {
+void test("buildTheoryControlModel treats capo 12 as untransposed in 12-TET", () => {
   const model = buildModel({
     chord: capoTriadChord(),
     capo: { capoFret: 12 },
   });
 
-  assert.deepEqual([...model.meta.chordTonePcs], [0, 4, 7]);
-  assert.deepEqual([...model.meta.chordOverlayPcs], [0, 4, 7]);
+  assert.deepEqual(pcsOf(model.meta.chordTonePcs), [0, 4, 7]);
+  assert.deepEqual(pcsOf(model.meta.chordOverlayPcs), [0, 4, 7]);
   assert.equal(model.meta.chordRootPc, 0);
   assert.equal(model.meta.transposedChordRoot, "C");
   assert.equal(model.meta.isChordTransposed, false);
 });
 
-test("buildTheoryControlModel treats capo 24 as untransposed in 24-TET", () => {
+void test("buildTheoryControlModel treats capo 24 as untransposed in 24-TET", () => {
   const model = buildModel({
     divisions: 24,
     sysNames: Array.from({ length: 24 }, (_, pc) => `N${pc}`),
@@ -183,14 +206,14 @@ test("buildTheoryControlModel treats capo 24 as untransposed in 24-TET", () => {
     capo: { capoFret: 24 },
   });
 
-  assert.deepEqual([...model.meta.chordTonePcs], [0, 8, 14]);
-  assert.deepEqual([...model.meta.chordOverlayPcs], [0, 8, 14]);
+  assert.deepEqual(pcsOf(model.meta.chordTonePcs), [0, 8, 14]);
+  assert.deepEqual(pcsOf(model.meta.chordOverlayPcs), [0, 8, 14]);
   assert.equal(model.meta.chordRootPc, 0);
   assert.equal(model.meta.transposedChordRoot, "N0");
   assert.equal(model.meta.isChordTransposed, false);
 });
 
-test("independent-of-scale chord-only mode uses the chord as the fretboard scale", () => {
+void test("independent-of-scale chord-only mode uses the chord as the fretboard scale", () => {
   // A minor chord (A C E) over C major: the chord root replaces the scale
   // root and the chord's intervals replace the scale's.
   const chordTonePcs = new Set([9, 0, 4]);
@@ -222,7 +245,7 @@ test("independent-of-scale chord-only mode uses the chord as the fretboard scale
   }
 });
 
-test("independent-of-scale mode follows the capo-transposed chord root", () => {
+void test("independent-of-scale mode follows the capo-transposed chord root", () => {
   const chordTonePcs = new Set([0, 4, 7]);
   const model = buildModel({
     chord: {
@@ -239,7 +262,7 @@ test("independent-of-scale mode follows the capo-transposed chord root", () => {
   assert.deepEqual(model.meta.fretboardIntervals, [0, 4, 7]);
 });
 
-test("chord finder drives the fretboard overlay while active", () => {
+void test("chord finder drives the fretboard overlay while active", () => {
   const overlay = new Set([0, 4, 7]);
   const model = buildModel({
     chord: {
@@ -253,12 +276,12 @@ test("chord finder drives the fretboard overlay while active", () => {
 
   assert.equal(model.meta.fretboardShowAllNotes, true);
   assert.equal(model.meta.fretboardHideNonChord, false);
-  assert.deepEqual([...model.meta.fretboardChordPcs], [9, 0, 4, 7]);
+  assert.deepEqual(pcsOf(model.meta.fretboardChordPcs), [9, 0, 4, 7]);
   assert.equal(model.meta.chordFinderMatches[0].id, "m7");
   assert.equal(model.meta.fretboardChordRootPc, 9);
 });
 
-test("chord finder leaves the regular overlay alone when inactive", () => {
+void test("chord finder leaves the regular overlay alone when inactive", () => {
   const overlay = new Set([0, 4, 7]);
   const model = buildModel({
     chord: {
@@ -276,7 +299,7 @@ test("chord finder leaves the regular overlay alone when inactive", () => {
   assert.deepEqual(model.meta.chordFinderMatches, []);
 });
 
-test("chord finder exposes the capo offset for loading matches", () => {
+void test("chord finder exposes the capo offset for loading matches", () => {
   const model = buildModel({
     chord: { ...capoRelative, chordFinderActive: true },
     capo: { capoFret: 2 },

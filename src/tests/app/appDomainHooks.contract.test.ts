@@ -14,11 +14,11 @@ import {
   buildExportCustomTuningDomainReturn,
 } from "@shared/lib/domainReturnBuilders";
 
-function sortedKeys(value) {
+function sortedKeys(value: object) {
   return Object.keys(value).sort();
 }
 
-test("useTheoryDomain return-shape contract", () => {
+void test("useTheoryDomain return-shape contract", () => {
   const actual = buildTheoryDomainReturn({
     system: {},
     scale: {},
@@ -28,7 +28,7 @@ test("useTheoryDomain return-shape contract", () => {
   assert.deepEqual(sortedKeys(actual), [...THEORY_DOMAIN_RETURN_KEYS].sort());
 });
 
-test("useInstrumentDomain return-shape contract", () => {
+void test("useInstrumentDomain return-shape contract", () => {
   const actual = buildInstrumentDomainReturn({
     instrumentState: {},
     instrumentActions: {},
@@ -47,7 +47,7 @@ test("useInstrumentDomain return-shape contract", () => {
   );
 });
 
-test("usePracticeMetronomeDomain return-shape contract", () => {
+void test("usePracticeMetronomeDomain return-shape contract", () => {
   const actual = buildPracticeMetronomeDomainReturn({
     randomize: {},
     metronome: {},
@@ -59,7 +59,7 @@ test("usePracticeMetronomeDomain return-shape contract", () => {
   assert.deepEqual(sortedKeys(actual), [...PRACTICE_DOMAIN_RETURN_KEYS].sort());
 });
 
-test("useExportCustomTuningDomain return-shape contract", () => {
+void test("useExportCustomTuningDomain return-shape contract", () => {
   const actual = buildExportCustomTuningDomainReturn({
     fileBase: "",
     exportPanel: {},

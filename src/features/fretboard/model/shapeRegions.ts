@@ -1,7 +1,17 @@
 import { findDistinctWindowShapeOccurrences } from "@domain/theory/fretboardShapes";
 import { getShapeColor } from "@shared/lib/shapeColors";
+import type { BaseNote } from "@features/fretboard/model/boardLayout";
 
-function findShapeRegionStarts(notes, { divisions, strings, rootIx }) {
+export interface ShapeRegionOptions {
+  divisions: number;
+  strings: number;
+  rootIx: number;
+}
+
+function findShapeRegionStarts(
+  notes: readonly BaseNote[],
+  { divisions, strings, rootIx }: ShapeRegionOptions,
+) {
   let fretMin = notes[0].f;
   let fretMax = notes[0].f;
   for (const note of notes) {
@@ -32,7 +42,7 @@ function findShapeRegionStarts(notes, { divisions, strings, rootIx }) {
         .sort((a, b) => a - b),
     ),
   ];
-  const regionStarts = [];
+  const regionStarts: number[] = [];
   for (const start of rawStarts) {
     const previous = regionStarts[regionStarts.length - 1];
     if (previous == null || start - previous >= windowWidth) {
@@ -45,8 +55,12 @@ function findShapeRegionStarts(notes, { divisions, strings, rootIx }) {
   return { regionStarts, windowWidth };
 }
 
-function regionMembershipsForNote(note, regionStarts, windowWidth) {
-  const memberships = [];
+function regionMembershipsForNote(
+  note: BaseNote,
+  regionStarts: readonly number[],
+  windowWidth: number,
+) {
+  const memberships: number[] = [];
   for (let i = 0; i < regionStarts.length; i += 1) {
     const start = regionStarts[i];
     if (note.f >= start && note.f <= start + windowWidth) {
@@ -68,7 +82,10 @@ function regionMembershipsForNote(note, regionStarts, windowWidth) {
  * note's `fill`, `shapeSplitFills` and `splitByShape`. Notes in two
  * overlapping regions get a two-color split fill.
  */
-export function applyShapeRegionColors(notes, options) {
+export function applyShapeRegionColors(
+  notes: BaseNote[],
+  options: ShapeRegionOptions,
+): void {
   if (notes.length === 0) return;
   const { regionStarts, windowWidth } = findShapeRegionStarts(notes, options);
 

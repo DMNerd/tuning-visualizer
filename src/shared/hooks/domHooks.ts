@@ -4,10 +4,15 @@ import {
   useLayoutEffect,
   useState,
   useSyncExternalStore,
+  type RefObject,
 } from "react";
 import { useLatest } from "@shared/hooks/stateHooks";
 
-function matchesKey(key, event) {
+export type KeyMatcher = string | boolean | ((event: KeyboardEvent) => boolean);
+
+type KeyEventName = "keydown" | "keyup";
+
+function matchesKey(key: KeyMatcher, event: KeyboardEvent) {
   if (typeof key === "function") return key(event);
   if (typeof key === "string") return event.key === key;
   return Boolean(key);
@@ -15,12 +20,16 @@ function matchesKey(key, event) {
 
 // Window key listener. key: event.key string, predicate, or true for any key.
 // Registered once; always calls the latest key/handler.
-export function useKey(key, handler, { event = "keydown" } = {}) {
+export function useKey(
+  key: KeyMatcher,
+  handler: (event: KeyboardEvent) => void,
+  { event = "keydown" }: { event?: KeyEventName } = {},
+) {
   const keyRef = useLatest(key);
   const handlerRef = useLatest(handler);
 
   useEffect(() => {
-    const listener = (e) => {
+    const listener = (e: KeyboardEvent) => {
       if (matchesKey(keyRef.current, e)) handlerRef.current(e);
     };
     window.addEventListener(event, listener);
@@ -28,21 +37,27 @@ export function useKey(key, handler, { event = "keydown" } = {}) {
   }, [event, keyRef, handlerRef]);
 }
 
-const DEFAULT_CLICK_AWAY_EVENTS = ["mousedown", "touchstart"];
+type ClickAwayEventName = "mousedown" | "touchstart" | "pointerdown" | "click";
+
+const DEFAULT_CLICK_AWAY_EVENTS: readonly ClickAwayEventName[] = [
+  "mousedown",
+  "touchstart",
+];
 
 export function useClickAway(
-  ref,
-  onClickAway,
-  events = DEFAULT_CLICK_AWAY_EVENTS,
+  ref: RefObject<Element | null>,
+  onClickAway: (event: Event) => void,
+  events: readonly ClickAwayEventName[] = DEFAULT_CLICK_AWAY_EVENTS,
 ) {
   const handlerRef = useLatest(onClickAway);
   const eventsKey = events.join(" ");
 
   useEffect(() => {
     const names = eventsKey.split(" ");
-    const listener = (event) => {
+    const listener = (event: Event) => {
       const el = ref.current;
-      if (el && !el.contains(event.target)) handlerRef.current(event);
+      if (el && !el.contains(event.target as Node | null))
+        handlerRef.current(event);
     };
     names.forEach((name) => document.addEventListener(name, listener));
     return () =>
@@ -54,7 +69,7 @@ export function useClickAway(
 let bodyLockCount = 0;
 let bodyOverflowBeforeLock = "";
 
-export function useLockBodyScroll(locked) {
+export function useLockBodyScroll(locked: boolean) {
   useEffect(() => {
     if (!locked) return undefined;
     const { style } = document.body;
@@ -70,9 +85,9 @@ export function useLockBodyScroll(locked) {
   }, [locked]);
 }
 
-export function useMedia(query) {
+export function useMedia(query: string) {
   const subscribe = useCallback(
-    (onChange) => {
+    (onChange: () => void) => {
       const mql = window.matchMedia(query);
       mql.addEventListener("change", onChange);
       return () => mql.removeEventListener("change", onChange);
@@ -86,7 +101,7 @@ export function useMedia(query) {
   );
 }
 
-function subscribeResize(onChange) {
+function subscribeResize(onChange: () => void) {
   window.addEventListener("resize", onChange);
   return () => window.removeEventListener("resize", onChange);
 }
@@ -99,26 +114,43 @@ export function useWindowHeight() {
   );
 }
 
+type WebkitDocument = Document & {
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+};
+
+type WebkitFullscreenElement = HTMLElement & {
+  webkitRequestFullscreen?: () => Promise<void> | void;
+};
+
 // Safari < 16.4 only has the webkit-prefixed Fullscreen API.
 function getFullscreenElement() {
-  return document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
+  const doc: WebkitDocument = document;
+  return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
 }
 
 function exitFullscreen() {
-  const exit = document.exitFullscreen ?? document.webkitExitFullscreen;
+  const doc: WebkitDocument = document;
+  // oxlint-disable-next-line typescript/unbound-method -- invoked with .call(document)
+  const exit = doc.exitFullscreen ?? doc.webkitExitFullscreen;
   return Promise.resolve(exit?.call(document)).catch(() => {});
 }
 
 // Puts ref.current in fullscreen while enabled; onClose fires when the user
 // leaves fullscreen (Esc, browser UI) or the request fails.
-export function useFullscreen(ref, enabled, { onClose } = {}) {
+export function useFullscreen(
+  ref: RefObject<HTMLElement | null>,
+  enabled: boolean,
+  { onClose }: { onClose?: () => void } = {},
+) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const onCloseRef = useLatest(onClose);
 
   useLayoutEffect(() => {
-    const el = ref.current;
+    const el: WebkitFullscreenElement | null = ref.current;
     if (!enabled || !el) return undefined;
 
+    // oxlint-disable-next-line typescript/unbound-method -- invoked with .call(el)
     const request = el.requestFullscreen ?? el.webkitRequestFullscreen;
     if (!request) {
       onCloseRef.current?.();
@@ -143,7 +175,7 @@ export function useFullscreen(ref, enabled, { onClose } = {}) {
       document.removeEventListener("fullscreenchange", onChange);
       document.removeEventListener("webkitfullscreenchange", onChange);
       setIsFullscreen(false);
-      if (getFullscreenElement()) exitFullscreen();
+      if (getFullscreenElement()) void exitFullscreen();
     };
   }, [enabled, ref, onCloseRef]);
 

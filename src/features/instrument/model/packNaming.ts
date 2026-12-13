@@ -2,13 +2,24 @@ import i18n from "@shared/i18n";
 import { generatePackId, getPackId, normalizePackName } from "@features/export";
 import { trimmedString } from "@shared/lib/strings";
 
-function getTakenValues(existing, pluck, { exclude } = {}) {
+export type TakenValuesOptions = { exclude?: string };
+
+type NamedPack = { name?: unknown };
+
+function getTakenValues<T>(
+  existing: readonly T[],
+  pluck: (item: T) => string,
+  { exclude }: TakenValuesOptions = {},
+): Set<string> {
   return new Set(
     existing.map(pluck).filter((value) => value && value !== exclude),
   );
 }
 
-export function getTakenNames(existing, options) {
+export function getTakenNames(
+  existing: readonly (NamedPack | null | undefined)[],
+  options?: TakenValuesOptions,
+): Set<string> {
   return getTakenValues(
     existing,
     (item) => normalizePackName(item?.name),
@@ -16,7 +27,7 @@ export function getTakenNames(existing, options) {
   );
 }
 
-export function getTakenIds(existing) {
+export function getTakenIds(existing: readonly unknown[]): Set<string> {
   return getTakenValues(existing, getPackId);
 }
 
@@ -26,7 +37,9 @@ export function getTakenIds(existing) {
 // another pack in this same import batch), removePackByIdentifier would
 // later delete every pack sharing the id when just one of them is deleted
 // — so give the newcomer a fresh id instead of letting them collide.
-export function ensureUniquePackId(pack, takenIds) {
+export function ensureUniquePackId<
+  T extends { meta?: Record<string, unknown> | null },
+>(pack: T, takenIds: Set<string>): T {
   const currentId = getPackId(pack);
   if (!currentId || takenIds.has(currentId)) {
     const nextPack = { ...pack, meta: { ...pack.meta, id: generatePackId() } };
@@ -37,7 +50,10 @@ export function ensureUniquePackId(pack, takenIds) {
   return pack;
 }
 
-export function ensureUniqueName(desiredName, takenNames) {
+export function ensureUniqueName(
+  desiredName: unknown,
+  takenNames: Set<string>,
+): string {
   const base = normalizePackName(desiredName);
   if (!base) return "";
 
@@ -54,12 +70,13 @@ export function ensureUniqueName(desiredName, takenNames) {
 }
 
 // Human label for a pack (object or name string) used in toasts/confirms.
-export function resolvePackLabel(target) {
+export function resolvePackLabel(target: unknown): string {
   if (target && typeof target === "object") {
-    const name = trimmedString(target.name);
+    const pack = target as { name?: unknown; displayName?: unknown };
+    const name = trimmedString(pack.name);
     const displayName =
-      typeof target?.displayName === "string"
-        ? target.displayName.trim()
+      typeof pack.displayName === "string"
+        ? pack.displayName.trim()
         : name
           ? ""
           : i18n.t("manager.untitledPack");
@@ -73,7 +90,7 @@ export function resolvePackLabel(target) {
   return "";
 }
 
-export function resolvePackKey(target) {
+export function resolvePackKey(target: unknown): string {
   if (target && typeof target === "object") {
     const id = getPackId(target);
     if (id) return id;
