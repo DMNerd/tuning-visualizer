@@ -137,6 +137,7 @@
     "capoOff": "Capo: off",
     "capoAt": "Capo: fret {{fret}}",
     "capoHint": "Click a fret number on the board to place the capo",
+    "capoPlace": "Place the capo at fret {{fret}}",
     "capoRemove": "Remove capo (fret {{fret}})",
     "fretRange": "Frets 0–{{frets}}",
     "fretRangeTitle": "Change the number of frets",

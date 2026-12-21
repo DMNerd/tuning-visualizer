@@ -5,6 +5,7 @@ import {
   type SelectHTMLAttributes,
 } from "react";
 import clsx from "clsx";
+import { FiChevronDown } from "react-icons/fi";
 import { FOCUS_RING } from "@shared/ui/buttonStyles";
 import { inspectorLabelClass } from "@shared/ui/inspectorStyles";
 
@@ -132,17 +133,18 @@ export function InspectorDisclosure({
         onClick={() => setOpen((value) => !value)}
         className={clsx(
           inspectorLabelClass,
-          "-my-2 flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-[6px] border-0 bg-transparent p-0 text-left font-[inherit] hover:text-fg tablet:my-0 tablet:min-h-0",
+          "-my-2 flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-[6px] border-0 bg-transparent p-0 text-left font-[inherit] hover:text-fg tablet:-my-1 tablet:min-h-6",
           FOCUS_RING,
         )}
       >
         {title}
-        <span
+        <FiChevronDown
           aria-hidden="true"
-          className={clsx("transition-transform", !open && "-rotate-90")}
-        >
-          {"▾"}
-        </span>
+          className={clsx(
+            "size-4 shrink-0 transition-transform",
+            !open && "-rotate-90",
+          )}
+        />
       </button>
       <div
         id={contentId}
@@ -196,15 +198,13 @@ export function InspectorSelect({
       >
         {children}
       </select>
-      <span
+      <FiChevronDown
         aria-hidden="true"
         className={clsx(
-          "pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted",
-          small || centered ? "right-2" : "right-3",
+          "pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted",
+          small || centered ? "right-1.5" : "right-2.5",
         )}
-      >
-        {"▾"}
-      </span>
+      />
     </div>
   );
 }

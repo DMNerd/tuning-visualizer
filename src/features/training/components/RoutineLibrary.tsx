@@ -126,7 +126,7 @@ export default function RoutineLibrary({
                     <span
                       className={clsx(
                         "w-full truncate text-control",
-                        isActive ? "font-semibold text-accent" : "text-fg",
+                        isActive ? "font-semibold text-note-text" : "text-fg",
                       )}
                     >
                       {name}

@@ -247,7 +247,7 @@ function InstrumentControls({ state, actions, meta }: InstrumentControlsProps) {
               key={badge.key}
               className={clsx(
                 "inline-flex h-[22px] items-center rounded-[11px] border border-control-line bg-raised px-2 text-[11px]",
-                badge.variant === "accent" ? "text-root" : "text-muted",
+                badge.variant === "accent" ? "text-accent-text" : "text-muted",
               )}
             >
               {badge.labelOptions
@@ -258,7 +258,7 @@ function InstrumentControls({ state, actions, meta }: InstrumentControlsProps) {
           <button
             type="button"
             className={clsx(
-              "ml-auto inline-flex min-h-11 cursor-pointer items-center rounded-[4px] border-0 bg-transparent p-0 font-[inherit] text-[12px] text-root underline-offset-2 hover:underline tablet:min-h-0",
+              "ml-auto inline-flex min-h-11 cursor-pointer items-center rounded-[4px] border-0 bg-transparent p-0 font-[inherit] text-[12px] text-accent-text underline-offset-2 hover:underline tablet:min-h-0",
               FOCUS_RING,
             )}
             onClick={() => onOpenLibrary?.()}

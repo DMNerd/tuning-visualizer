@@ -226,7 +226,7 @@ function TuningPackEditorModal({
       bodyClassName="p-0! tablet:grid tablet:grid-cols-[minmax(0,1fr)_minmax(18rem,360px)] tablet:grid-rows-[minmax(0,1fr)] tablet:overflow-hidden"
       footerStart={
         isDirty ? (
-          <span className="text-body text-accent">
+          <span className="text-body text-note-text">
             <span aria-hidden="true">● </span>
             {t("editor.unsaved")}
           </span>

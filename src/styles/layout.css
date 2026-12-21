@@ -8,6 +8,35 @@
   display: block;
 }
 
+/* The board takes its natural height, then shrinks to what the stage has. */
+@media (width >= 56.25rem) {
+  .tv-stage__board > svg {
+    flex: 0 1 auto;
+    height: auto;
+    min-height: 0;
+  }
+}
+
+/* On a narrow phone the whole neck is unreadable, so it scrolls sideways.
+   A mirrored (left-handed) neck starts at its nut, on the right. */
+@media (width < 40rem) and (orientation: portrait) {
+  .tv-stage__board {
+    display: block;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .tv-stage__board.is-lefty {
+    direction: rtl;
+  }
+
+  .tv-stage__board > svg {
+    direction: ltr;
+    width: calc(var(--board-w) * 0.8);
+    min-width: 100%;
+  }
+}
+
 .tv-stage__empty {
   opacity: 0.8;
   fill: var(--muted);
@@ -91,8 +120,21 @@ svg {
 }
 
 .tv-fretboard__marker--capo {
-  fill: var(--accent);
+  fill: var(--note-text);
   font-weight: 600;
+}
+
+.tv-fretboard__capo-button {
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  &:hover .tv-fretboard__marker {
+    fill: var(--fg);
+  }
 }
 
 .tv-fretboard__marker--micro {
@@ -253,7 +295,7 @@ svg {
 }
 
 .tv-combobox__favorite.is-favorite {
-  color: var(--accent);
+  color: var(--note-text);
 }
 
 .tv-combobox__favorite.is-favorite svg {
@@ -277,7 +319,7 @@ svg {
 }
 
 .tv-chord-type-picker__option.is-microtonal .tv-combobox__option-title {
-  color: var(--accent);
+  color: var(--note-text);
 }
 
 .tv-chord-type-picker__section {
@@ -316,7 +358,7 @@ svg {
 
 .tv-combobox__badge--accent,
 .tv-preset-picker__meta-badge--accent {
-  color: var(--accent);
+  color: var(--note-text);
   background: color-mix(in oklab, var(--accent) 16%, transparent);
 }
 
@@ -342,7 +384,7 @@ svg {
   padding: 1px 6px;
   border-radius: 999px;
   font-size: 0.625rem;
-  color: var(--accent);
+  color: var(--note-text);
   background: color-mix(in oklab, var(--accent) 16%, transparent);
 }
 
@@ -365,7 +407,7 @@ svg {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--accent);
+  color: var(--note-text);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -400,11 +442,6 @@ svg {
   gap: 2px;
   padding: 6px 8px;
   font-size: 0.8125rem;
-}
-
-.tv-scale-picker__option-meta {
-  color: var(--muted);
-  font-size: 0.6875rem;
 }
 
 .tv-scale-picker__option[aria-selected="true"] .tv-scale-picker__option-label {

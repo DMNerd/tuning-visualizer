@@ -39,16 +39,7 @@ export default function ScalePicker({
   );
   const renderOption = useCallback(
     (opt: ScaleDef) => (
-      <>
-        <span className="tv-scale-picker__option-label">{opt.label}</span>
-        {opt.systemId ? (
-          <span className="tv-scale-picker__option-meta">
-            <span className="tv-combobox__badge tv-combobox__badge--accent">
-              {opt.systemId}
-            </span>
-          </span>
-        ) : null}
-      </>
+      <span className="tv-scale-picker__option-label">{opt.label}</span>
     ),
     [],
   );

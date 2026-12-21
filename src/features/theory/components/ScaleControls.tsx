@@ -75,9 +75,9 @@ function AccidentalToggle({
       title={t("theory.accidentalToggleTitle")}
       onClick={() => onChange(next)}
     >
-      <span className={on("sharp")}>{"♯"}</span>
+      <span className={clsx("text-[15px]", on("sharp"))}>{"♯"}</span>
       <span aria-hidden="true">{"/"}</span>
-      <span className={on("flat")}>{"♭"}</span>
+      <span className={clsx("text-[15px]", on("flat"))}>{"♭"}</span>
     </button>
   );
 }
@@ -132,7 +132,7 @@ function ScaleControls({ state, actions, meta }: ScaleControlsProps) {
                 aria-pressed={on}
                 onClick={() => setRoot(name)}
                 className={clsx(
-                  "h-8 min-w-0 cursor-pointer truncate rounded-[6px] px-0.5 font-mono text-[11.5px] font-semibold tablet:h-9 tablet:rounded-[7px] tablet:text-[12.5px]",
+                  "h-11 min-w-0 cursor-pointer truncate rounded-[6px] px-0.5 font-mono text-[11.5px] font-semibold tablet:h-9 tablet:rounded-[7px] tablet:text-[12.5px]",
                   FOCUS_RING,
                   on
                     ? "border-0 bg-root text-on-root"
@@ -174,7 +174,7 @@ function ScaleControls({ state, actions, meta }: ScaleControlsProps) {
                   className={clsx(
                     inspectorChipClass,
                     on && "border-accent-tint-line bg-accent-tint",
-                    isMicro ? "text-note-micro" : on && "text-note",
+                    isMicro ? "text-note-micro-text" : on && "text-note-text",
                   )}
                 >
                   {option.label}

@@ -42,7 +42,6 @@
   /* interaction states shared by every control */
   --control-radius: 8px;
   --selection-bg: color-mix(in oklab, var(--root) 38%, transparent);
-  --focus-ring: color-mix(in oklab, var(--root) 55%, transparent);
   /* text on a solid root fill, same in both themes */
   --on-root: #14100a;
 }
@@ -87,6 +86,7 @@
 
   /* accent-coloured text, destructive actions */
   --accent-text: #a34400;
+  --focus-ring: var(--accent-text);
   --danger: #c62f35;
   --success: #1d7445;
   --line-soft: #e3e6ea;
@@ -103,8 +103,9 @@
   --warn-tint: color-mix(in oklab, var(--root) 14%, var(--panel));
   --warn-text: #b54708;
   --note-text: var(--accent-text);
-  --faint: #737985;
-  --dim: #b4bac2;
+  --note-micro-text: #2a659b;
+  --faint: #666c78;
+  --dim: #878e98;
   --chip: #eceef1;
   /* workspace modals: side column, code view, selected card */
   --aside: #f9fafb;
@@ -158,6 +159,7 @@
   --card-shadow: 0 1px 1px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.28);
 
   --accent-text: var(--root);
+  --focus-ring: var(--root);
   --danger: #ff8a8e;
   --success: #3dd68c;
   --line-soft: #2a2e34;
@@ -174,8 +176,9 @@
   --warn-tint: #3a1d14;
   --warn-text: #ff9a6b;
   --note-text: var(--accent);
-  --faint: #6b7280;
-  --dim: #4b525b;
+  --note-micro-text: var(--note-micro);
+  --faint: #838b98;
+  --dim: #666e79;
   --chip: #22262b;
   --aside: #131518;
   --code-bg: #0f1113;

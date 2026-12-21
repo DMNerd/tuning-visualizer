@@ -68,3 +68,6 @@ public/external-bundle.*.js
 
 # Docker
 *.tar
+
+# Design review notes (unslop-anything)
+.unslop-anything/

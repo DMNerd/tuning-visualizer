@@ -134,6 +134,7 @@
     "capoOff": "Kapodastr: ne",
     "capoAt": "Kapodastr: {{fret}}. pražec",
     "capoHint": "Kapodastr umístíte kliknutím na číslo pražce na hmatníku",
+    "capoPlace": "Umístit kapodastr na {{fret}}. pražec",
     "capoRemove": "Odebrat kapodastr ({{fret}}. pražec)",
     "fretRange": "Pražce 0–{{frets}}",
     "fretRangeTitle": "Změnit počet pražců",

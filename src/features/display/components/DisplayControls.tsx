@@ -50,7 +50,7 @@ const THEME_MODES = [
   { value: "dark", labelKey: "header.themeDark" },
 ] as const satisfies readonly { value: ThemePreference; labelKey: string }[];
 const linkClass = clsx(
-  "rounded-[4px] text-root underline-offset-2 hover:underline",
+  "rounded-[4px] text-accent-text underline-offset-2 hover:underline",
   FOCUS_RING,
 );
 

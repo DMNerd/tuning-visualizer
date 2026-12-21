@@ -81,7 +81,7 @@ export default function StageShell({
     <div
       ref={stageRef}
       className={clsx(
-        "flex min-h-full w-full flex-col gap-2.5 bg-bg max-tablet:landscape:h-full tablet:gap-3",
+        "flex min-h-full w-full flex-col gap-2.5 bg-bg max-tablet:landscape:h-full tablet:h-full tablet:gap-3",
         isFs ? "justify-center" : "justify-start",
       )}
     >
@@ -98,15 +98,20 @@ export default function StageShell({
       <section
         aria-label={t("stage.board")}
         className={clsx(
-          "tv-stage__surface relative w-full rounded-[10px] bg-board p-1 max-tablet:[--panel:var(--board)] max-tablet:landscape:flex max-tablet:landscape:min-h-0 max-tablet:landscape:flex-1 tablet:rounded-[14px] tablet:border tablet:border-line-soft tablet:bg-panel tablet:px-6 tablet:pt-[26px] tablet:pb-[34px]",
-          isFs && "flex min-h-0 flex-1",
+          "tv-stage__surface relative w-full rounded-[10px] bg-board p-1 max-tablet:[--panel:var(--board)] max-tablet:landscape:flex max-tablet:landscape:min-h-0 max-tablet:landscape:flex-1 tablet:rounded-[14px] tablet:border tablet:border-line-soft tablet:bg-panel tablet:p-3",
+          isFs
+            ? "flex min-h-0 flex-1"
+            : "tablet:flex tablet:min-h-[200px] tablet:flex-col",
         )}
         onDoubleClick={() => toggleFs()}
       >
         <div
           className={clsx(
-            "relative grid w-full place-items-center max-tablet:landscape:h-auto max-tablet:landscape:min-h-0 max-tablet:landscape:flex-1",
-            isFs ? "min-h-0 flex-1" : "desk:h-[300px]",
+            "relative w-full max-tablet:landscape:h-auto max-tablet:landscape:min-h-0 max-tablet:landscape:flex-1",
+            isFs
+              ? "grid min-h-0 flex-1 place-items-center"
+              : "tv-stage__board grid place-items-center tablet:flex tablet:min-h-0 tablet:flex-col",
+            lefty && "is-lefty",
           )}
         >
           <SafeSection onReset={onResetCapo} section="board">
@@ -143,7 +148,7 @@ export default function StageShell({
         </div>
       </section>
       {/* Phone landscape gives the board the height; the Scale tool lists the tones. */}
-      <div className="max-tablet:landscape:hidden">
+      <div className="shrink-0 max-tablet:landscape:hidden">
         <ScaleTonesRow controlModel={controlModel} chordSymbol={chordSymbol} />
       </div>
     </div>

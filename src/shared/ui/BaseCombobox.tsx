@@ -17,7 +17,7 @@ import {
 } from "@tanstack/react-virtual";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
-import { FiStar } from "react-icons/fi";
+import { FiChevronDown, FiStar } from "react-icons/fi";
 import { isHotkey } from "is-hotkey";
 import FloatingListbox from "@shared/ui/FloatingListbox";
 import useCombobox, {
@@ -612,12 +612,10 @@ export default function BaseCombobox<T>({
         aria-haspopup="listbox"
         aria-labelledby={ariaLabelledby}
       />
-      <span
+      <FiChevronDown
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
-      >
-        {"\u25BE"}
-      </span>
+        className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted"
+      />
       {favoritesScope ? (
         <span className="tv-u-visually-hidden" aria-live="polite">
           {favoriteAnnouncement}

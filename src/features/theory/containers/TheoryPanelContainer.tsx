@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import clsx from "clsx";
 import { ErrorBoundary } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
 import { FiRotateCcw } from "react-icons/fi";
@@ -80,7 +81,10 @@ export function ScalePanelContainer({
             onClick={actions.onRandomize}
           >
             {t("theory.random")}
-            <span className={inspectorKeyHintClass} aria-hidden="true">
+            <span
+              className={clsx(inspectorKeyHintClass, "max-tablet:hidden")}
+              aria-hidden="true"
+            >
               {"R"}
             </span>
           </button>

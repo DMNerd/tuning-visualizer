@@ -40,7 +40,7 @@ export default function ToolRail({
   return (
     <nav
       aria-label={t("shell.toolsLabel")}
-      className="flex h-full items-center justify-around gap-1 px-1.5 max-tablet:landscape:flex-col max-tablet:landscape:justify-center max-tablet:landscape:px-0 tablet:flex-col tablet:items-stretch tablet:justify-start tablet:px-1.5 tablet:py-2.5"
+      className="flex h-full items-center justify-around px-1 max-tablet:landscape:gap-1 tablet:gap-1 max-tablet:landscape:flex-col max-tablet:landscape:justify-center max-tablet:landscape:px-0 tablet:flex-col tablet:items-stretch tablet:justify-start tablet:px-1.5 tablet:py-2.5"
     >
       {TOOL_IDS.map((tool) => {
         const active = tool === activeTool;
@@ -58,10 +58,10 @@ export default function ToolRail({
             data-active={active || undefined}
             onClick={() => onSelect(tool)}
             className={clsx(
-              "flex size-11 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] border-0 p-0 font-sans transition-colors duration-200 tablet:size-auto tablet:py-[9px]",
+              "flex h-11 min-w-11 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] border-0 p-0 font-sans transition-colors duration-200 max-tablet:landscape:size-11 max-tablet:landscape:flex-none tablet:size-auto tablet:flex-none tablet:py-[9px]",
               focusVisibleRing,
               highlighted
-                ? "bg-accent-tint text-root"
+                ? "bg-accent-tint text-accent-text"
                 : "bg-transparent text-muted hover:bg-raised hover:text-fg",
             )}
           >
@@ -76,7 +76,7 @@ export default function ToolRail({
             >
               <path d={TOOL_ICON_PATHS[tool]} />
             </svg>
-            <span className="text-xs font-medium max-tablet:sr-only">
+            <span className="text-xs font-medium max-tablet:landscape:sr-only">
               {t(TOOL_LABEL_KEYS[tool])}
             </span>
           </button>

@@ -34,7 +34,7 @@ export function CapoChordField({ display }: { display: CapoChordDisplay }) {
             <small className="text-[11px] text-muted">
               {t("theory.capoSounds")}
             </small>
-            <strong className="font-mono text-note">
+            <strong className="font-mono text-note-text">
               {display.soundingChordLabel}
             </strong>
           </span>
@@ -108,7 +108,7 @@ export function ChordToneField({
                   !showChord
                     ? "bg-chip text-fg"
                     : tone.inScale
-                      ? "bg-accent-tint text-note"
+                      ? "bg-accent-tint text-note-text"
                       : "bg-warn-tint text-warn-text",
                 )}
                 aria-label={toneAriaLabel(t, tone, showChord)}

@@ -358,7 +358,7 @@ function TransportBar({
           actions.setTimeSig(event.target.value as MetronomeTimeSig)
         }
         className={clsx(
-          "tv-select--bare min-h-0 shrink-0 cursor-pointer appearance-none rounded-sm border-0 bg-transparent p-0 font-mono text-control text-muted hover:text-fg disabled:cursor-not-allowed",
+          "tv-select--bare min-h-[30px] shrink-0 cursor-pointer appearance-none rounded-sm border-0 bg-transparent p-0 font-mono text-control text-muted hover:text-fg disabled:cursor-not-allowed",
           focusVisibleRing,
         )}
       >

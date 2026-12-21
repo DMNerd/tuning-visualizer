@@ -37,6 +37,7 @@
   --color-warn-tint: var(--warn-tint);
   --color-warn-text: var(--warn-text);
   --color-note-text: var(--note-text);
+  --color-note-micro-text: var(--note-micro-text);
   --color-aside: var(--aside);
   --color-code-bg: var(--code-bg);
   --color-code-fg: var(--code-fg);

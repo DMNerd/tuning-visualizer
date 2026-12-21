@@ -200,7 +200,7 @@ function TuningCard({
           className={clsx(
             "absolute top-1.5 right-1.5 inline-grid size-11 cursor-pointer place-items-center rounded-control border-0 bg-transparent transition-colors hover:bg-fg/8 tablet:top-3.5 tablet:right-3.5 tablet:size-8",
             FOCUS_RING,
-            isFavorite ? "text-accent" : "text-dim hover:text-muted",
+            isFavorite ? "text-note-text" : "text-dim hover:text-muted",
           )}
           aria-pressed={isFavorite}
           aria-label={t(

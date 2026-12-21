@@ -71,7 +71,7 @@ function LabelModeGroup({
             tabIndex={ix === activeIx ? 0 : -1}
             onClick={() => setShow(opt.value)}
             className={clsx(
-              "h-7 cursor-pointer rounded-[7px] border-0 px-3 font-sans text-body whitespace-nowrap transition-colors duration-200",
+              "h-7 cursor-pointer rounded-[7px] border-0 px-3 max-desk:px-2 font-sans text-body whitespace-nowrap transition-colors duration-200",
               focusVisibleRing,
               checked
                 ? "bg-control-line font-semibold text-fg"
@@ -122,7 +122,7 @@ function StageToolbar({
       role="group"
       aria-label={t("stage.toolbar")}
       // Phone: label modes live in the Display sheet; the board takes the room.
-      className="flex flex-wrap items-center gap-2.5 max-tablet:hidden print:hidden"
+      className="flex shrink-0 flex-wrap items-center gap-2.5 max-tablet:hidden print:hidden"
     >
       <LabelModeGroup show={show} setShow={setShow} />
 
@@ -140,7 +140,7 @@ function StageToolbar({
       ) : (
         // Placed from the board's fret numbers; nothing to click here.
         <span
-          className="inline-flex h-8 shrink-0 items-center rounded-control border border-control-line px-3 text-body text-fg"
+          className="inline-flex h-8 shrink-0 items-center px-1 text-body text-muted"
           title={t("stage.capoHint")}
         >
           {t("stage.capoOff")}
@@ -158,7 +158,13 @@ function StageToolbar({
 
       <span className="flex-1" />
 
-      <span className="shrink-0 text-body text-muted" role="status">
+      <span
+        className={clsx(
+          "shrink-0 text-body text-muted",
+          !chordFinderActive && "max-desk:sr-only",
+        )}
+        role="status"
+      >
         {chordFinderActive ? t("stage.finderHint") : t("stage.rootHint")}
       </span>
 
