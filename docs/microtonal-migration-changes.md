@@ -304,3 +304,14 @@ and the same respelling, e.g. 15-TET `C#↑` → `↓D`). Old favourites `maj↑
 and `min↓3` now sound as true upmajor and downminor in 17, 22, 27, 32, 37
 and 42-TET, where the picker lists them under a traditional chord with the
 same notes; before they fell back to major and minor.
+
+## Fork update to 0.5.0: upstream Tonal merged (2026-12-22)
+
+- **Chord detection** uses upstream's ranking and names more note sets
+  (rootless, no-fifth and altered chords), e.g. C E G B lists `Emb6/C` after
+  `Cmaj7`, and C E F G is `CMadd4` first.
+- **Renamed chord symbols**: `4` → `quartal`, `m/ma7` → `mMaj7`, `b9sus` →
+  `7b9sus4`. Saved ones map through `migrateChordType`. gv's own old
+  `quartal` was the three-note chord (`7sus4no5`), so favourites saved before
+  this update are mapped once (favourites store version 2).
+- **Scales**: 19 more in the lists; `Balinese` is now `Neapolitan Minor`.

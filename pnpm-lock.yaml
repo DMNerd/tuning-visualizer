@@ -12,8 +12,8 @@ importers:
         specifier: ^1.0.0
         version: 1.0.0
       '@dmnerd/microtonal':
-        specifier: ^0.4.1
-        version: 0.4.1
+        specifier: ^0.5.0
+        version: 0.5.0
       '@fontsource-variable/inter':
         specifier: ^5.3.2
         version: 5.3.2
@@ -648,8 +648,8 @@ packages:
   '@chenglou/pretext@1.0.0':
     resolution: {integrity: sha512-BxKiDMxWJhyzL8asvcgg3T9YnUU7OUFsKO8oRaR2SYAPX4Sh2wM9gqTBjrBaZ4fnl84cEQ8czC0Q1M83z3chsA==}
 
-  '@dmnerd/microtonal@0.4.1':
-    resolution: {integrity: sha512-IFzKjcdgHC040L4fE5KfzcePlerEEt47xAhnZeKHTtZFA+gecAKTUHne5fyTftWWb6e2o0BX4xZsaPxxOFMs8A==}
+  '@dmnerd/microtonal@0.5.0':
+    resolution: {integrity: sha512-kcI3bWQNAXwexVoihSBvPmbFMKM6dSl6Q1sjkDA94P5a6oHOYZQgeCWgy78wO6P6rQBo9iaZTClT/+vx4HYyMQ==}
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -4164,7 +4164,7 @@ snapshots:
 
   '@chenglou/pretext@1.0.0': {}
 
-  '@dmnerd/microtonal@0.4.1': {}
+  '@dmnerd/microtonal@0.5.0': {}
 
   '@emnapi/runtime@1.11.3':
     dependencies:

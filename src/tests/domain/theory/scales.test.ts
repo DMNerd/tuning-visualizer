@@ -83,6 +83,7 @@ void test("migrateScaleLabel maps labels of older versions", () => {
   assert.equal(migrateScaleLabel("19-TET Generic Major-like (19)"), "Major");
   assert.equal(migrateScaleLabel("19-TET Chromatic (19)"), "Chromatic");
   // current labels are left alone
+  assert.equal(migrateScaleLabel("Balinese"), "Neapolitan Minor");
   assert.equal(migrateScaleLabel("Dorian"), "Dorian");
   assert.equal(migrateScaleLabel("Porcupine[7]"), "Porcupine[7]");
 });

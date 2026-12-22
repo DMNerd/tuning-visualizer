@@ -134,10 +134,13 @@ function sameChordSymbol(now: string, recorded: string, edo: number) {
   const sameType = a[2] === b[2] || sameChordType(a[2], b[2], edo);
   return sameType && pc(a[1]) === pc(b[1]) && pc(a[3]) === pc(b[3]);
 }
+// gv's own "quartal" was the three-note chord, now "7sus4no5"
+const recordedType = (type: string) =>
+  type === "quartal" ? "7sus4no5" : migrateChordType(type);
 const chordNotes = (type: string, edo: number) =>
-  sortedPcs(buildChordPCsFromPc(0, migrateChordType(type), edo)).join();
-const sameChordType = (a: string, b: string, edo: number) =>
-  chordNotes(a, edo) === chordNotes(b, edo);
+  sortedPcs(buildChordPCsFromPc(0, type, edo)).join();
+const sameChordType = (now: string, recorded: string, edo: number) =>
+  chordNotes(now, edo) === chordNotes(recordedType(recorded), edo);
 
 const systemFor = (edo: number): PitchSystem => {
   const system = TUNINGS[`${edo}-TET`] ?? findSystemByEdo(TUNINGS, edo)?.system;
@@ -199,7 +202,7 @@ function characterize(): Snapshot {
     chordPcs[edo] = Object.fromEntries(
       CHORD_TYPES.map((type) => [
         type,
-        sortedPcs(buildChordPCsFromPc(0, migrateChordType(type), edo)),
+        sortedPcs(buildChordPCsFromPc(0, recordedType(type), edo)),
       ]),
     );
   }
@@ -226,7 +229,7 @@ function characterize(): Snapshot {
     for (const type of CHORD_TYPES) {
       for (let root = 0; root < edo; root += 1) {
         const pcs = sortedPcs(
-          buildChordPCsFromPc(root, migrateChordType(type), edo),
+          buildChordPCsFromPc(root, recordedType(type), edo),
         );
         // bass = root, and the chord's second tone as bass (an inversion)
         for (const bass of [root, pcs.find((pc) => pc !== root)]) {
@@ -343,13 +346,17 @@ void test("theory outputs for 12- and 24-TET are unchanged", () => {
 // (D6) roots and basses may be respelled as names of the same steps. And
 // the chord type a match loads into the controls is its symbol: recorded
 // gv types map through migrateChordType, and chords gv didn't have ("-")
-// may now be loadable. The added quartal triad (7sus4no5) is one more match.
+// may now be loadable. The added quartal triad (7sus4no5) and minor flat
+// sixth (mb6, a major seventh from its 3rd) are one more match, and an add9
+// chord over its 3rd now comes before the m7#5 with the same notes.
 void test("12- and 24-TET chord detection is unchanged (D5)", () => {
   const recorded = readFixture().detection;
   const current = characterize().detection;
   for (const [key, matches] of Object.entries(recorded)) {
-    const now = current[key].filter((m) => !m.includes("7sus4no5"));
+    const now = current[key].filter((m) => !/7sus4no5|mb6/.test(m));
     assert.equal(now.length, matches.length, key);
+    const reranked = /m7#5/.test(matches[0] ?? "") && /Madd9\//.test(now[0]);
+    if (reranked) now.push(...now.splice(0, 1));
     matches.forEach((match, i) => {
       const [symbol, type] = match.split(":");
       const [nowSymbol, nowType] = now[i].split(":");

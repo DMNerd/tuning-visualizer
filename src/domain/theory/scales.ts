@@ -65,6 +65,8 @@ const RENAMED: Record<string, string> = {
   "Diminished (W-H, doubled)": "Diminished",
   "Bebop Dominant (8)": "Bebop",
   "Bebop Major (8)": "Bebop Major",
+  // renamed in the theory engine (microtonal 0.5)
+  Balinese: "Neapolitan Minor",
   // gv's microtonal scales, by the maqam or makam they meant
   "Uşşak (Uşşâk)": "Husayni",
   Hüseyni: "Husayni",

@@ -69,3 +69,21 @@ void test("favourites persist globally and drop malformed entries", async () => 
   store.getState().resetFavorites();
   assert.deepEqual(store.getState().favorites, {});
 });
+
+void test("a starred quartal chord keeps its notes across versions", async () => {
+  const load = async (version: number, chord: string[]) => {
+    storage.clear();
+    storage.setItem(
+      STORAGE_KEYS.FAVORITES,
+      JSON.stringify({ state: { favorites: { chord } }, version }),
+    );
+    const store = await rehydrateFresh<FavoritesModule["useFavoritesStore"]>(
+      STORE_PATH,
+      "useFavoritesStore",
+    );
+    return store.getState().favorites.chord;
+  };
+  // version 1: "quartal" is gv's old three-note chord, "4" the four-note one
+  assert.deepEqual(await load(1, ["quartal", "4"]), ["7sus4no5", "quartal"]);
+  assert.deepEqual(await load(2, ["quartal"]), ["quartal"]);
+});

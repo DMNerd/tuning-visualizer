@@ -49,8 +49,7 @@ export function identifyChord(
     bassPc != null && ordered.includes(mod(bassPc, divisions))
       ? mod(bassPc, divisions)
       : ordered[0];
-  // Already ranked by the fork: common chords first, root position before
-  // inversions of the same kind of chord.
+  // Already ranked by the theory engine, most likely first
   return detectChords(ordered, divisions, bass).map((chord) => {
     return {
       rootPc: chord.rootPc,

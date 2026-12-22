@@ -112,7 +112,6 @@ const RENAMED: Record<string, ChordType> = {
   "sus4↑": "↑sus4",
   "maj↑3": "↑",
   "min↓3": "↓m",
-  quartal: "7sus4no5",
   // the engine's symbols before Kite's chord names that it reads otherwise
   "sus↓2": "↓sus2",
   "sus↑4": "↑sus4",

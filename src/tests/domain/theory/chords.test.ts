@@ -68,11 +68,14 @@ void test("migrateChordType maps gv's old chord types", () => {
   assert.equal(migrateChordType("7(↓3,↓7)"), "↓7");
   assert.equal(migrateChordType("sus↓2"), "↓sus2");
   assert.equal(migrateChordType("m(↓maj7)"), "m↓M7");
-  assert.equal(migrateChordType("quartal"), "7sus4no5");
+  assert.equal(migrateChordType("4"), "quartal");
+  assert.equal(migrateChordType("quartal"), "quartal");
+  assert.equal(migrateChordType("m/ma7"), "mMaj7");
+  assert.equal(migrateChordType("b9sus"), "7b9sus4");
   assert.equal(migrateChordType("m7b5"), "m7b5");
   // every old type is a chord type gv offers
   const old = ["maj", "min", "dim", "aug", "sus2", "sus4", "6", "m6", "7"];
-  old.push("maj7", "m7", "m7b5", "dim7", "add9", "quartal");
+  old.push("maj7", "m7", "m7b5", "dim7", "add9");
   for (const type of old) {
     assert.ok(isChordTypeOffered(migrateChordType(type), 12), type);
   }

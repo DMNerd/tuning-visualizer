@@ -39,6 +39,24 @@ function sanitizeFavorites(value: unknown): FavoritesByScope {
   );
 }
 
+// gv's own "quartal" was the three-note chord. Since microtonal 0.5 that is
+// the symbol of the four-note one, so only favourites from before are mapped.
+function migrateFavorites(persisted: unknown, version: number): unknown {
+  if (version >= 2 || !persisted || typeof persisted !== "object")
+    return persisted;
+  const { favorites } = persisted as { favorites?: { chord?: unknown } };
+  if (!Array.isArray(favorites?.chord)) return persisted;
+  return {
+    ...persisted,
+    favorites: {
+      ...favorites,
+      chord: favorites.chord.map((key: unknown) =>
+        key === "quartal" ? "7sus4no5" : key,
+      ),
+    },
+  };
+}
+
 // Starred dropdown options, as option keys per picker scope ("preset",
 // "scale", "chord"). Global (unscoped) storage like routines and custom
 // tunings — favourites are curated user data that should match in every tab.
@@ -60,7 +78,8 @@ export const useFavoritesStore = create<FavoritesState>()(
     })),
     {
       name: STORAGE_KEYS.FAVORITES,
-      version: 1,
+      version: 2,
+      migrate: migrateFavorites,
       storage: createJSONStorage(() => createGlobalStorage()),
       partialize: (state) => ({ favorites: state.favorites }),
       merge: (persisted, current) => ({
