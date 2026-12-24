@@ -49,6 +49,13 @@ export function useAccidentalRespell({
     noteNaming,
   );
 
+  // Tunings are stored in English, whatever the display naming
+  const english = useSystemNoteNames(
+    system,
+    accidental === "both" ? "sharp" : accidental,
+    "english",
+  );
+
   useEffect(() => {
     // The tuning system itself changing (not just the accidental/naming
     // preference) means pcFromName's pitch-class space changed too (e.g.
@@ -74,7 +81,7 @@ export function useAccidentalRespell({
 
     setTuning((prev) => {
       if (!Array.isArray(prev)) return prev;
-      const next = prev.map((n) => normalizeName(parsePrevName(n)));
+      const next = prev.map((n) => english.nameForPc(english.pcFromName(n)));
       const same =
         prev.length === next.length && prev.every((v, i) => v === next[i]);
       return same ? prev : next;
@@ -93,6 +100,7 @@ export function useAccidentalRespell({
     pcFromName,
     nameForPc,
     sysNames,
+    english,
     setRoot,
     setTuning,
     setChordRoot,

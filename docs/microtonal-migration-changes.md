@@ -315,3 +315,32 @@ same notes; before they fell back to major and minor.
   `quartal` was the three-note chord (`7sus4no5`), so favourites saved before
   this update are mapped once (favourites store version 2).
 - **Scales**: 19 more in the lists; `Balinese` is now `Neapolitan Minor`.
+
+## Fork update to 0.6.0: German and Czech names (2026-12-24)
+
+`notation.ts` converts German and Czech names with the fork's
+`GermanNotation`. The names gv writes are the same. Reading changed:
+
+- Every arrow is read: `Cihih` is `↑↑C` (was `↑Cih`, an unknown note).
+- Octaves are kept: `H4` is `B4`, `B3` is `Bb3`.
+- LilyPond's `Ah`, `Eh` and `Asah` are read. `Bes` and `Bis`, which aren't
+  German names, no longer are.
+
+## Fork update to 0.7.0: Czech chord symbols (2026-12-24)
+
+The fork reads Czech chord symbols (`Dmi9`, `C7/5-`, `C4sus`), and `Cmin9` is
+a minor ninth (was `Cmadd9`). gv picks chords from lists, so nothing it shows
+changes.
+
+## Tunings are stored in English (2026-12-24)
+
+With German naming on, the stored tuning mixed German and English names, so
+the open B string could sound as B flat. Tunings are now always stored in
+English and only shown in German. Default tunings and share links saved in
+German are converted when a name only German has (`H`, `Es`) shows it, and
+custom packs without a spelling are marked German. A `B` in a tuning without
+such a name is the English B. Switching the spelling in the pack editor
+respells the notes.
+
+Note names shown as sharp and flat together (`A#/Bb`) are read as that note;
+as a scale or chord root they were read as C.

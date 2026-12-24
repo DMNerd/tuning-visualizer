@@ -17,6 +17,7 @@ import { useSystemNoteNames } from "@features/theory/hooks/useSystemNoteNames";
 import { useScaleAndChord } from "@features/theory/hooks/useScaleAndChord";
 import { useInlays } from "@features/fretboard/hooks/useInlays";
 import { useLabels } from "@features/fretboard/hooks/useLabels";
+import { usePitchMapping } from "@features/fretboard/hooks/usePitchMapping";
 import {
   MICRO_LABEL_STYLES,
   type BuildFretLabelOptions,
@@ -159,11 +160,9 @@ function Fretboard({
     [],
   );
 
-  const { pcFromName, nameForPc } = useSystemNoteNames(
-    system,
-    accidental,
-    noteNaming,
-  );
+  const { nameForPc } = useSystemNoteNames(system, accidental, noteNaming);
+  // tunings are stored in English, whatever the display naming
+  const { pcForName } = usePitchMapping(system, accidental, "english");
   const minimumDotSize = useMemo(
     () =>
       estimateMinimumDotSize({
@@ -210,7 +209,6 @@ function Fretboard({
 
   const displayX = (x: number) => (lefty ? width - x : x);
 
-  const pcForName = pcFromName;
   const notePlacementMode =
     boardMeta?.notePlacement === "onFret" ? "onFret" : "between";
   const fretStyle = boardMeta?.fretStyle ?? "solid";

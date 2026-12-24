@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import type { RawShareState } from "@features/share/model/shareState";
 import type { BoardMeta, StringMeta } from "@domain/meta/meta";
+import { renderNoteName } from "@domain/theory/notation";
 import { slug } from "@features/export/model/svgExport";
 import type { ExportHeader } from "@features/export/model/svgExportComposition";
 import type { ImportFromJson } from "@features/export/components/ExportControls";
@@ -102,7 +103,7 @@ export function useExportCustomTuningDomain({
   const buildHeader = useCallback(
     (): ExportHeader => ({
       system: systemId,
-      tuning,
+      tuning: tuning.map((note) => renderNoteName(note, noteNaming)),
       scale,
       spelling: noteNaming === "german" ? "DE H/B" : "Intl B",
       accidental,

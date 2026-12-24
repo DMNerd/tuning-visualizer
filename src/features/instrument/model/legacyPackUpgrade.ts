@@ -1,3 +1,4 @@
+import { hasGermanNoteName } from "@domain/theory/notation";
 import { isPlainObject } from "@shared/lib/object";
 import { trimmedString } from "@shared/lib/strings";
 import type { TuningString } from "@features/export/model/tuningIO";
@@ -90,6 +91,18 @@ function resolveLegacyEdo(pack: Record<string, unknown>): number | null {
   return null;
 }
 
+// Older versions saved packs made with German naming on without saying so.
+// Marks them, so that "B" is read as B flat. Returns the same reference when
+// the pack has a spelling or no German names.
+export function markGermanPack<T extends CustomTuningPack>(pack: T): T {
+  const strings = isPlainObject(pack.tuning) ? pack.tuning.strings : null;
+  if (trimmedString(pack.spelling) || !Array.isArray(strings)) return pack;
+  const notes = strings.map((entry: unknown) =>
+    isPlainObject(entry) ? entry.note : entry,
+  );
+  return hasGermanNoteName(notes) ? { ...pack, spelling: "de-h/b" } : pack;
+}
+
 // Upgrades a persisted custom-tuning pack from older export formats (version
 // field, bare string/number tuning arrays, top-level edo). Returns the same
 // reference when nothing needed changing.
@@ -126,5 +139,5 @@ export function upgradeLegacyPack(pack: CustomTuningPack): CustomTuningPack {
     changed = true;
   }
 
-  return changed ? (next as CustomTuningPack) : pack;
+  return markGermanPack(changed ? (next as CustomTuningPack) : pack);
 }

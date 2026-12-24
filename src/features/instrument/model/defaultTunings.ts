@@ -3,6 +3,7 @@ import {
   type BoardMeta,
   type StringMeta,
 } from "@domain/meta/meta";
+import { toEnglishTuning } from "@domain/theory/notation";
 import { isPlainObject } from "@shared/lib/object";
 import { isReadonlyArray } from "@shared/lib/isReadonlyArray";
 
@@ -38,13 +39,13 @@ export function defaultTuningKey(systemId: string, strings: number): string {
 // Saved entries are either a bare tuning array (legacy) or { tuning, meta }.
 export function normalizeSavedEntry(raw: unknown): NormalizedSavedEntry {
   if (isReadonlyArray<string>(raw)) {
-    return { tuning: raw, meta: null };
+    return { tuning: toEnglishTuning(raw), meta: null };
   }
   if (isPlainObject(raw)) {
     const tuning = isReadonlyArray<string>(raw.tuning) ? raw.tuning : null;
     const meta = normalizePresetMeta(raw.meta, { stringMetaFormat: "array" });
     if (isNonEmptyArray(tuning)) {
-      return { tuning, meta };
+      return { tuning: toEnglishTuning(tuning), meta };
     }
   }
   return { tuning: null, meta: null };

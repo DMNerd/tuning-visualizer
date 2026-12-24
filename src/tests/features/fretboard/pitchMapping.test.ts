@@ -55,6 +55,27 @@ void test("resolvePcForName keeps parsing names saved under older naming", () =>
   assert.equal(resolvePcForName(map19, "nonsense", 19), 0);
 });
 
+void test("every displayed name gives its pitch class back", () => {
+  for (const system of Object.values(TUNINGS))
+    for (const naming of ["english", "german"])
+      for (const accidental of ["sharp", "flat", "both"] as const) {
+        const map = buildNameToPcMap(system, naming, accidental);
+        for (let pc = 0; pc < system.divisions; pc++) {
+          const name = nameForPcWithDisplayAccidentals(
+            system,
+            pc,
+            accidental,
+            naming,
+          );
+          assert.equal(
+            resolvePcForName(map, name, system.divisions),
+            pc,
+            `${name} (${naming}) in ${system.id}`,
+          );
+        }
+      }
+});
+
 void test("custom EDOs get spelled note names", () => {
   const system19 = findSystemByEdo(TUNINGS, 19)?.system;
   assert.ok(system19, "expected 19-TET system to resolve");

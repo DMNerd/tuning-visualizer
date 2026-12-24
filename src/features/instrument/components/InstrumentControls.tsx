@@ -26,9 +26,11 @@ import {
   inspectorHintClass,
 } from "@shared/ui/inspectorStyles";
 import { FOCUS_RING } from "@shared/ui/buttonStyles";
-import { renderNoteName } from "@domain/theory/notation";
+import {
+  englishNoteNameFromDisplay,
+  renderNoteName,
+} from "@domain/theory/notation";
 import { edoInfo } from "@domain/theory/tonalAdapter";
-import { normalizeIntlNoteName } from "@domain/theory/notation";
 import {
   coerceNeckFilterMode,
   getNeckFilterOptions,
@@ -112,11 +114,7 @@ function InstrumentControls({ state, actions, meta }: InstrumentControlsProps) {
   const optionEntries = Array.from(
     new Map(
       safeSysNames.map((displayName) => [
-        String(
-          normalizeIntlNoteName(displayName, {
-            translateGerman: noteNaming === "german",
-          }),
-        ),
+        englishNoteNameFromDisplay(displayName, noteNaming),
         displayName,
       ]),
     ),
@@ -284,11 +282,7 @@ function InstrumentControls({ state, actions, meta }: InstrumentControlsProps) {
           className="grid grid-cols-3 gap-1.5"
         >
           {tuningRows.map(({ note, index, stringNum }) => {
-            const noteValue = String(
-              normalizeIntlNoteName(note, {
-                translateGerman: noteNaming === "german",
-              }),
-            );
+            const noteValue = String(note);
             const hasOption = optionEntries.some(
               (entry) => entry.value === noteValue,
             );

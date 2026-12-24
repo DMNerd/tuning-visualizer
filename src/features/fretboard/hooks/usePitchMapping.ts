@@ -98,6 +98,9 @@ export function resolvePcForName(
   const known = nameToPcMap.get(name);
   if (typeof known === "number") return known;
   if (typeof name !== "string" || !name) return 0;
+  // sharps and flats shown together ("A#/Bb"): both name the same note
+  const [first = "", second] = name.split("/");
+  if (second) return resolvePcForName(nameToPcMap, first, divisions);
 
   const parsed =
     nameToPc(name, divisions) ??

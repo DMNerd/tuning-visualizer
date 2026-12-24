@@ -3,8 +3,10 @@ import {
   normalizePresetMeta,
   type NormalizePresetMetaOptions,
 } from "@domain/meta/meta";
-import { normalizeIntlNoteName } from "@domain/theory/notation";
-import { isGermanicSpellingMarker } from "@domain/theory/notation";
+import {
+  isGermanicSpellingMarker,
+  normalizeIntlNoteName,
+} from "@domain/theory/notation";
 import { isPlainObject } from "@shared/lib/object";
 import { isReadonlyArray } from "@shared/lib/isReadonlyArray";
 import type { CustomTuningPack } from "@features/instrument/store/useInstrumentWorkflowStore";

@@ -5,6 +5,7 @@ import { STR_MAX, STR_MIN } from "@shared/config/appDefaults";
 import { parseTuningPack } from "@features/export/model/schema";
 import { removePackByIdentifier } from "@features/export/model/tuningIO";
 import { coerceAnyTuning } from "@features/instrument/hooks/usePresetBuilder";
+import { upgradeLegacyPack } from "@features/instrument/model/legacyPackUpgrade";
 import { sanitizeBoardMetaForModeStorage } from "@domain/presets/neckFilterModes";
 
 const basePack = {
@@ -200,4 +201,22 @@ void test("sanitizeBoardMetaForModeStorage preserves notePlacement meta without 
     notePlacement: "onFret",
     fretStyle: "solid",
   });
+});
+
+void test("packs saved in German without a spelling are marked German", () => {
+  const pack = (notes: string[], spelling?: string) => ({
+    name: "Saved",
+    system: { edo: 12 },
+    tuning: { strings: notes.map((note) => ({ note })) },
+    ...(spelling ? { spelling } : {}),
+  });
+  const german = upgradeLegacyPack(pack(["Es", "B", "H"]));
+  assert.equal(german.spelling, "de-h/b");
+  assert.deepEqual(coerceAnyTuning(german), ["Eb", "Bb", "B"]);
+  assert.equal(upgradeLegacyPack(german), german);
+
+  const english = pack(["Eb", "Bb", "B"]);
+  assert.equal(upgradeLegacyPack(english), english);
+  const marked = pack(["H", "B"], "czech");
+  assert.equal(upgradeLegacyPack(marked), marked);
 });

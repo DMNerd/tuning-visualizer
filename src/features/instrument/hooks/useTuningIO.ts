@@ -14,7 +14,10 @@ import {
   TuningPackArraySchema,
 } from "@features/export";
 import { withToastPromise } from "@shared/lib/toast";
-import { upgradeLegacyPack } from "@features/instrument/model/legacyPackUpgrade";
+import {
+  markGermanPack,
+  upgradeLegacyPack,
+} from "@features/instrument/model/legacyPackUpgrade";
 import {
   ensureUniqueName,
   ensureUniquePackId,
@@ -43,6 +46,8 @@ export type SaveCustomTuningOptions = { replaceName?: string | null };
 type ToastError = { message?: string } | null | undefined;
 
 export type TuningIO = ReturnType<typeof useTuningIO>;
+
+const parsePack = (pack: unknown) => markGermanPack(parseTuningPack(pack));
 
 export function useTuningIO({ systemId, strings, TUNINGS }: TuningIOInput) {
   const customTunings = useInstrumentWorkflowStore(selectWorkflowCustomTunings);
@@ -81,8 +86,6 @@ export function useTuningIO({ systemId, strings, TUNINGS }: TuningIOInput) {
     const existing = latestCustomTuningsRef.current;
     return Array.isArray(existing) ? existing : [];
   }, [latestCustomTuningsRef]);
-
-  const parsePack = parseTuningPack;
 
   const getCurrentTuningPack = useCallback(
     (
@@ -152,7 +155,7 @@ export function useTuningIO({ systemId, strings, TUNINGS }: TuningIOInput) {
 
       return nextPack;
     },
-    [getExistingCustomTunings, parsePack, updateCustomTunings],
+    [getExistingCustomTunings, updateCustomTunings],
   );
 
   const deleteCustomTuning = useCallback(
@@ -211,7 +214,7 @@ export function useTuningIO({ systemId, strings, TUNINGS }: TuningIOInput) {
       const nextTunings = [...existing, ...newTunings];
       updateCustomTunings(() => nextTunings);
     },
-    [getExistingCustomTunings, parsePack, updateCustomTunings],
+    [getExistingCustomTunings, updateCustomTunings],
   );
 
   const importFromJson = useCallback(

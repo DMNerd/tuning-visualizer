@@ -1,3 +1,8 @@
+import {
+  germanToEnglishNoteName,
+  isGermanicSpellingMarker,
+  toGermanNoteName,
+} from "@domain/theory/notation";
 import { isPlainObject } from "@shared/lib/object";
 import { STR_MAX, STR_MIN } from "@shared/config/appDefaults";
 import {
@@ -79,11 +84,20 @@ export function withEdo(pack: EditorPack, edo: number): EditorPack {
   return { ...pack, system: { ...pack.system, edo } };
 }
 
+// Respells the notes too, so that they stay the same ("B" is B flat in German).
 export function withGermanSpelling(
   pack: EditorPack,
   enabled: boolean,
 ): EditorPack {
-  const { spelling: _spelling, ...rest } = pack;
+  if (isGermanicSpellingMarker(pack.spelling) === enabled) return pack;
+  const respell = enabled ? toGermanNoteName : germanToEnglishNoteName;
+  const strings = pack.tuning.strings.map((value) => {
+    if (typeof value === "string") return respell(value);
+    return isPlainObject(value) && typeof value.note === "string"
+      ? { ...value, note: respell(value.note) }
+      : value;
+  });
+  const { spelling: _spelling, ...rest } = withStrings(pack, strings);
   return enabled ? { ...rest, spelling: "de-h/b" } : rest;
 }
 

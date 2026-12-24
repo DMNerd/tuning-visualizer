@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "react-hot-toast";
 import i18n from "@shared/i18n";
 
+import { toEnglishTuning } from "@domain/theory/notation";
 import { applyResolvedTuning } from "@shared/lib/applyResolvedTuning";
 import { trimmedString } from "@shared/lib/strings";
 import type { NeckFilterModeId } from "@domain/presets/neckFilterModes";
@@ -121,7 +122,7 @@ export function useUrlShareHydration({
         systemId: values.systemId,
         strings: values.strings,
         // Share tuning is coarse-validated by shareCodec; the store owns stricter checks.
-        tuning: values.tuning as string[],
+        tuning: toEnglishTuning(values.tuning as string[]),
       });
       safeInvoke(instrumentActions.setFrets, values.frets);
       safeInvoke(instrumentActions.setStringMeta, values.stringMeta);

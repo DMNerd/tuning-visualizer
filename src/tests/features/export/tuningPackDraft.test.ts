@@ -4,6 +4,7 @@ import {
   getNeckFilterMode,
   getStringRows,
   withAddedString,
+  withGermanSpelling,
   withNeckFilterMode,
   withRemovedString,
   withStringGreyBefore,
@@ -88,4 +89,19 @@ void test("checkTuningPack reports one entry per rule", () => {
   });
   const failed = bad.filter((check) => !check.ok).map((check) => check.id);
   assert.deepEqual(failed, ["name", "edo", "strings", "notes"]);
+});
+
+void test("switching the spelling keeps the notes the same", () => {
+  const notes = (pack: ReturnType<typeof base>) =>
+    getStringRows(pack).map((row) => row.note || row.midi);
+  const pack = withStringNote(base(), 0, "Bb");
+
+  const german = withGermanSpelling(pack, true);
+  assert.equal(german.spelling, "de-h/b");
+  assert.deepEqual(notes(german), ["B", "H", "G", 50]);
+  assert.equal(withGermanSpelling(german, true), german);
+
+  const english = withGermanSpelling(german, false);
+  assert.equal("spelling" in english, false);
+  assert.deepEqual(notes(english), ["Bb", "B", "G", 50]);
 });

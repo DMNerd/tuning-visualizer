@@ -8,6 +8,7 @@ import { mod } from "@shared/lib/math";
 import {
   Chord,
   ChordType,
+  GermanNotation,
   Interval,
   Note,
   RomanNumeral,
@@ -105,6 +106,14 @@ export function nameToPc(name: string, edo: number): number | null {
   const pc = Note.edoChroma(name, edo);
   return Number.isFinite(pc) ? pc : null;
 }
+
+/** German (and Czech) name of an English note name, "" when it isn't one. */
+export const englishToGerman = (name: string): string =>
+  GermanNotation.toGerman(name);
+
+/** English name of a German (or Czech) note name, "" when it isn't one. */
+export const germanToEnglish = (name: string): string =>
+  GermanNotation.fromGerman(name);
 
 export interface ChordTypeInfo {
   /** The chord symbol, e.g. "M", "m7", "↓" */
