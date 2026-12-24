@@ -332,6 +332,12 @@ The fork reads Czech chord symbols (`Dmi9`, `C7/5-`, `C4sus`), and `Cmin9` is
 a minor ninth (was `Cmadd9`). gv picks chords from lists, so nothing it shows
 changes.
 
+## Fork update to 0.8.0: Tonal 6.20.1 merged (2026-12-24)
+
+`CΔ7` and `CMaj9` are read as major chords, and `CM13` no longer has an
+11th. The chord and scale lists are the same as in 0.7.0, so nothing gv
+shows changes.
+
 ## Tunings are stored in English (2026-12-24)
 
 With German naming on, the stored tuning mixed German and English names, so
