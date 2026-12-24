@@ -18,11 +18,13 @@ import {
   resolveNeckFilterModeIntentFromBoardMeta,
   type NeckFilterModeId,
 } from "@domain/presets/neckFilterModes";
+import { STR_FACTORY } from "@shared/config/appDefaults";
 import type { ValueOrUpdater } from "@shared/lib/applyValueOrUpdaterOnDraft";
 import {
   areTuningsEqual,
   filterCompatibleCustoms,
   findPackByName,
+  findPresetByTuning,
   omitReservedPresetNames,
 } from "@features/instrument/model/presetMerging";
 import { applyResolvedTuning } from "@shared/lib/applyResolvedTuning";
@@ -52,6 +54,8 @@ export type SetPresetOptions = { syncNeckFilterFromPresetMeta?: boolean };
 
 export type MergedPresetsInput = {
   presetMap: PresetMap;
+  /** Factory tuning of the factory string count. */
+  factoryTuning: string[];
   presetMetaMap: PresetMetaMap;
   customTunings: readonly CustomTuningPack[];
   setTuning: (valueOrUpdater: ValueOrUpdater<string[]>) => void;
@@ -62,6 +66,7 @@ export type MergedPresetsInput = {
   currentEdo: number;
   currentStrings: number;
   currentTuning: string[];
+  currentBoardMeta: BoardMeta | null;
   tuningAtomicEpoch: number;
   systemId: string;
   strings: number;
@@ -75,6 +80,7 @@ export type MergedPresets = ReturnType<typeof useMergedPresets>;
 
 export function useMergedPresets({
   presetMap,
+  factoryTuning,
   presetMetaMap,
   customTunings,
   setTuning,
@@ -85,6 +91,7 @@ export function useMergedPresets({
   currentEdo,
   currentStrings,
   currentTuning,
+  currentBoardMeta,
   tuningAtomicEpoch,
   systemId,
   strings,
@@ -96,6 +103,7 @@ export function useMergedPresets({
   const isMounted = useMountedState();
   const onInstrumentChangeRef = useLatest(onInstrumentChange);
   const currentTuningRef = useLatest(currentTuning);
+  const currentBoardMetaRef = useLatest(currentBoardMeta);
 
   const compatibleCustoms = useMemo(
     () => filterCompatibleCustoms(customTunings, currentEdo, currentStrings),
@@ -261,7 +269,7 @@ export function useMergedPresets({
   // queued, so the queued-preset effect applies its meta once the merged map
   // for the new count exists.
   const selectPresetEntry = useCallback(
-    (entry: PresetCatalogEntry) => {
+    (entry: Pick<PresetCatalogEntry, "name" | "strings" | "tuning">) => {
       const name = entry?.name;
       if (typeof name !== "string" || !name) return;
       const entryStrings = Number(entry.strings);
@@ -298,12 +306,45 @@ export function useMergedPresets({
     ],
   );
 
+  const selectFactoryPreset = useCallback(
+    () =>
+      selectPresetEntry({
+        name: "Factory default",
+        strings: STR_FACTORY,
+        tuning: factoryTuning,
+      }),
+    [selectPresetEntry, factoryTuning],
+  );
+
   const resetSelection = useCallback(() => {
     const nextPreset = defaultPresetName || "Factory default";
     if (selectedPreset !== nextPreset) {
       setSelectedPreset(nextPreset);
     }
   }, [defaultPresetName, selectedPreset, setSelectedPreset]);
+
+  // For a tuning that comes without a preset: with one still selected, the
+  // effects below would put that preset's tuning back.
+  const clearSelection = useCallback(() => {
+    setQueuedPresetName(null);
+    setSelectedPreset("");
+  }, [setQueuedPresetName, setSelectedPreset]);
+
+  const selectMatchingPreset = useCallback(() => {
+    const name = findPresetByTuning(
+      mergedPresetMap,
+      mergedPresetMetaMap,
+      currentTuningRef.current,
+      currentEdo,
+    );
+    if (name) setPreset(name);
+  }, [
+    mergedPresetMap,
+    mergedPresetMetaMap,
+    currentTuningRef,
+    currentEdo,
+    setPreset,
+  ]);
 
   const queuePresetByName = useCallback(
     (name: string | null) => {
@@ -357,7 +398,16 @@ export function useMergedPresets({
   ]);
 
   useUpdateEffect(() => {
-    if (!selectedPreset) return;
+    if (!selectedPreset) {
+      setBoardMeta(
+        applyNeckFilterModeToBoardMeta(currentBoardMetaRef.current, {
+          mode: neckFilterMode,
+          edo: currentEdo,
+          strings: currentStrings,
+        }),
+      );
+      return;
+    }
     const resolved = resolveTuningByName(selectedPreset);
     if (!resolved?.length) return;
     setPreset(selectedPreset, { syncNeckFilterFromPresetMeta: false });
@@ -368,6 +418,8 @@ export function useMergedPresets({
     selectedPreset,
     resolveTuningByName,
     setPreset,
+    setBoardMeta,
+    currentBoardMetaRef,
   ]);
 
   useUpdateEffect(() => {
@@ -441,6 +493,9 @@ export function useMergedPresets({
       selectedPreset,
       setPreset,
       selectPresetEntry,
+      selectFactoryPreset,
+      clearSelection,
+      selectMatchingPreset,
       resetSelection,
       queuePresetByName,
     }),
@@ -452,6 +507,9 @@ export function useMergedPresets({
       selectedPreset,
       setPreset,
       selectPresetEntry,
+      selectFactoryPreset,
+      clearSelection,
+      selectMatchingPreset,
       resetSelection,
       queuePresetByName,
     ],

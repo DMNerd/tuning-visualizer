@@ -102,21 +102,23 @@ export function buildChordPCsFromPc(
 
 // Chord types of gv's own chord list, before chords came from the theory
 // engine
-const RENAMED: Record<string, ChordType> = {
-  maj: "M",
-  min: "m",
-  add9: "Madd9",
-  neut: "↓",
-  neut7: "↓,7",
-  "sus2↓": "↓sus2",
-  "sus4↑": "↑sus4",
-  "maj↑3": "↑",
-  "min↓3": "↓m",
-  // the engine's symbols before Kite's chord names that it reads otherwise
-  "sus↓2": "↓sus2",
-  "sus↑4": "↑sus4",
-  "m(↓maj7)": "m↓M7",
-};
+const RENAMED = new Map<string, ChordType>(
+  Object.entries({
+    maj: "M",
+    min: "m",
+    add9: "Madd9",
+    neut: "↓",
+    neut7: "↓,7",
+    "sus2↓": "↓sus2",
+    "sus4↑": "↑sus4",
+    "maj↑3": "↑",
+    "min↓3": "↓m",
+    // the engine's symbols before Kite's chord names that it reads otherwise
+    "sus↓2": "↓sus2",
+    "sus↑4": "↑sus4",
+    "m(↓maj7)": "m↓M7",
+  }),
+);
 
 /**
  * Maps a chord type saved by an older version to its current symbol: gv's
@@ -124,6 +126,6 @@ const RENAMED: Record<string, ChordType> = {
  * the engine as major with a downed 3rd).
  */
 export function migrateChordType(type: string): ChordType {
-  const renamed = RENAMED[type] ?? type;
+  const renamed = RENAMED.get(type) ?? type;
   return chordTypeInfo(renamed)?.type ?? renamed;
 }

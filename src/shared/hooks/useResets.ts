@@ -11,6 +11,7 @@ import {
   type SCALE_DEFAULT,
   type SystemId,
 } from "@shared/config/appDefaults";
+import { NECK_FILTER_MODES } from "@domain/presets/neckFilterModes";
 import { useLatest } from "@shared/hooks/stateHooks";
 import i18n from "@shared/i18n";
 import { resetAllStores } from "@shared/lib/resetAllStores";
@@ -26,6 +27,8 @@ export interface ResetsConfirmOptions {
 export interface ResetsDeps {
   system: { divisions: number };
   resetInstrumentPrefs: (strings: number, frets: number) => void;
+  selectFactoryPreset: () => void;
+  setNeckFilterMode: (mode: typeof NECK_FILTER_MODES.NONE) => void;
   setCapoFret: (fret: number) => void;
   setStringMeta: (meta: null) => void;
   setBoardMeta?: ((meta: null) => void) | null;
@@ -70,6 +73,9 @@ export function useResets(deps: ResetsDeps): Resets {
           : refs.current.divisions;
       const factoryFrets = getFactoryFrets(edo);
       refs.current.resetInstrumentPrefs(STR_FACTORY, factoryFrets);
+      // Selecting a preset keeps the current filter, so the filter goes last
+      refs.current.selectFactoryPreset();
+      refs.current.setNeckFilterMode(NECK_FILTER_MODES.NONE);
       refs.current.setCapoFret(CAPO_DEFAULT);
       refs.current.setStringMeta(null);
       refs.current.setBoardMeta?.(null);

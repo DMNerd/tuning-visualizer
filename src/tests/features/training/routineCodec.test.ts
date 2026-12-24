@@ -10,6 +10,7 @@ import { stableStringify } from "@shared/lib/stableStringify";
 import {
   decodeRoutine,
   encodeRoutine,
+  isRoutineToken,
 } from "@features/training/model/routineCodec";
 import type { Routine } from "@features/training/model/routine";
 import {
@@ -136,6 +137,14 @@ void test("decodeRoutine rejects truncated binary links and unknown formats", ()
     assert.equal(decodeRoutine(token), null, `truncated to ${length} bytes`);
   }
   assert.equal(decodeRoutine(encodeBase64UrlBytes(Uint8Array.of(99, 0))), null);
+});
+
+void test("isRoutineToken recognizes both link formats, even truncated", () => {
+  const routine = buildFixtureRoutine();
+  for (const token of [encodeRoutine(routine), legacyToken(routine)]) {
+    assert.equal(isRoutineToken(token), true);
+    assert.equal(isRoutineToken(token.slice(0, 20)), true);
+  }
 });
 
 void test("decodeRoutine rejects a binary link with an unknown tuning system", () => {

@@ -1,4 +1,5 @@
 import { matchesPack } from "@domain/presets/packIdentity";
+import { nameToPc } from "@domain/theory/tonalAdapter";
 import { isPlainObject } from "@shared/lib/object";
 import { isReadonlyArray } from "@shared/lib/isReadonlyArray";
 import type { CustomTuningPack } from "@features/instrument/store/useInstrumentWorkflowStore";
@@ -23,6 +24,27 @@ export function areTuningsEqual(a: unknown, b: unknown): boolean {
     if (a[i] !== b[i]) return false;
   }
   return true;
+}
+
+/**
+ * Name of the first preset that is these open strings and nothing more: one
+ * with string or board styling isn't what a bare tuning stands for. Spelling
+ * doesn't matter ("C#" is "Db").
+ */
+export function findPresetByTuning(
+  presetMap: Readonly<Record<string, readonly string[]>>,
+  presetMetaMap: Readonly<Record<string, unknown>>,
+  tuning: readonly string[],
+  edo: number,
+): string | null {
+  const toPcs = (notes: readonly string[]) =>
+    notes.map((note) => nameToPc(note, edo) ?? note);
+  const wanted = toPcs(tuning);
+  const match = Object.entries(presetMap).find(
+    ([name, notes]) =>
+      !presetMetaMap[name] && areTuningsEqual(toPcs(notes), wanted),
+  );
+  return match ? match[0] : null;
 }
 
 // A value only constrains the match when both sides are finite numbers.

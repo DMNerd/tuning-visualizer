@@ -87,6 +87,19 @@ export function detectChords(
   return found;
 }
 
+/**
+ * Splits a chord symbol: "D7/F#" => root "D", type "7", bass "F#". Missing
+ * parts are ""; without a root the text isn't a chord.
+ */
+export function splitChordSymbol(symbol: string): {
+  root: string;
+  type: string;
+  bass: string;
+} {
+  const [root, type, bass] = Chord.tokenize(symbol);
+  return { root, type, bass };
+}
+
 export type Accidental = "sharp" | "flat";
 
 /** Name of a pitch class in an EDO, e.g. 3 in 24-EDO => "↓D". */

@@ -2,7 +2,10 @@ import { useEffect, useRef } from "react";
 import { useLatest } from "@shared/hooks/stateHooks";
 import { toast } from "react-hot-toast";
 import i18n from "@shared/i18n";
-import { decodeRoutine } from "@features/training/model/routineCodec";
+import {
+  decodeRoutine,
+  isRoutineToken,
+} from "@features/training/model/routineCodec";
 import { ROUTINE_QUERY_KEY } from "@features/training/model/routineSchema";
 import { removeUrlSearchParams } from "@shared/lib/urlSearchParams";
 import type { Routine } from "@features/training/model/routine";
@@ -30,7 +33,8 @@ export function useTrainingRoutineUrlHydration({
 
     const searchParams = new URLSearchParams(window.location.search);
     const token = searchParams.get(ROUTINE_QUERY_KEY);
-    if (!token) return;
+    // Anything else is a scale root, which useUrlShareHydration reads
+    if (!token || !isRoutineToken(token)) return;
 
     const routine = decodeRoutine(token);
     if (routine) {

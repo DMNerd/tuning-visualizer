@@ -2,7 +2,9 @@
  * Selector path contracts used by the URL share encoder.
  *
  * Intentionally excluded from this contract:
- * - display/chord/capo/metronome preferences (user-specific preferences)
+ * - display/chord/scale/capo/metronome preferences (user-specific preferences);
+ *   links from other apps may set chord, scale and capo, but links made here
+ *   never carry them (see SHARE_INPUT_QUERY_KEYS)
  * - modal open/close UI state (ephemeral and per-session)
  * - queued preset workflow state (staging-only, not canonical configuration)
  * - transient workflow flags (e.g. touch/rehydrate markers used internally)

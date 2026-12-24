@@ -65,10 +65,17 @@ This app will be free and open source forever and is completely self-hostable
   - Export fretboard as **PNG** or **SVG** with any setting you desire
   - **Print** directly from the browser
   - [TuningIO](https://github.com/DMNerd/tuning-visualizer/blob/main/docs/custom-tunings.md) **Export** and edit your presets as JSON
+  - [Link parameters](https://github.com/DMNerd/tuning-visualizer/blob/main/docs/link-parameters.md): open the app from another one with a **chord**, **scale** and **capo** already set
 
 Example of exported scales (microtonal, colored degrees)
 
 ![Scales](https://i.imgur.com/qE3y8SS.png "Microtonal scale example")
+
+---
+
+## Also by me: Guitarstack
+
+[**Guitarstack**](https://github.com/DMNerd/guitarstack) is a self-hosted app for finding songs, keeping your chord sheets and playing Guitar Pro, MusicXML and text tabs.
 
 ---
 

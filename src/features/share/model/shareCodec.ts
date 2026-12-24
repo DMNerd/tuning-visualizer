@@ -305,6 +305,24 @@ const QUERY_VALUE_PARSERS: Record<ParsedQueryKey, (raw: string) => unknown> = {
   packPayload: (raw) => normalizePackPayload(parseJson(raw)) ?? undefined,
 };
 
+// Values that normalizeValues drops because they are the default
+const NAMED_DEFAULTS: Partial<Record<keyof typeof SHARE_QUERY_KEYS, string>> = {
+  systemId: SYSTEM_DEFAULT,
+  strings: String(STR_FACTORY),
+  frets: String(FRETS_FACTORY),
+  neckFilterMode: NECK_FILTER_MODES.NONE,
+};
+
+/** Whether a link spells out a default, such as "sys=12-TET". */
+export function namesInstrumentDefault(searchParams: URLSearchParams): boolean {
+  return Object.entries(NAMED_DEFAULTS).some(
+    ([key, value]) =>
+      searchParams.get(
+        SHARE_QUERY_KEYS[key as keyof typeof SHARE_QUERY_KEYS],
+      ) === value,
+  );
+}
+
 export function parseSharePayload(
   searchParams: URLSearchParams,
 ): ParsedPayload | null {

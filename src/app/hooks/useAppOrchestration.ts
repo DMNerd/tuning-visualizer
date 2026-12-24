@@ -111,6 +111,8 @@ export function useAppOrchestration({
   const resets = useResets({
     system: theorySystem.system,
     resetInstrumentPrefs: instrumentActions.resetInstrumentPrefs,
+    selectFactoryPreset: instrumentPresets.selectFactoryPreset,
+    setNeckFilterMode: instrumentActions.setNeckFilterMode,
     setCapoFret: instrumentCapo.setCapoFret,
     setStringMeta: instrumentActions.setStringMeta,
     setBoardMeta: instrumentActions.setBoardMeta,

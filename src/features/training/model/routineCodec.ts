@@ -177,6 +177,17 @@ function coerceScaleBlock(
 }
 
 /**
+ * Whether a URL value starts like a routine link, even a damaged one. Note
+ * names ("A", "Bb") never do.
+ */
+export function isRoutineToken(token: string): boolean {
+  const firstByte = decodeBase64UrlBytes(token)?.[0];
+  return (
+    firstByte === JSON_LINK_FIRST_BYTE || firstByte === ROUTINE_LINK_FORMAT
+  );
+}
+
+/**
  * Decodes an untrusted URL-supplied token back into a Routine. Never throws.
  * Only an unrecognized top-level shape or an unknown tuning system fail the
  * whole decode (returns null) — every other field is clamped/defaulted in

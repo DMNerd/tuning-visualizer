@@ -8,5 +8,8 @@ export const ROUTINE_LINK_FORMAT = 2;
  * Confirmed not to collide with SHARE_QUERY_KEYS
  * (v, sys, str, fr, tn, sm, bm, nm, pn, pid, pv, pp) so a routine link can
  * compose alongside an instrument Quickshare link in the same URL.
+ *
+ * Links from other apps use the same key for a scale root ("rt=A"). The value
+ * tells them apart: see isRoutineToken.
  */
 export const ROUTINE_QUERY_KEY = "rt";

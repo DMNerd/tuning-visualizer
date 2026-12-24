@@ -18,7 +18,11 @@ import {
   buildPresetCatalog,
   type PresetsBySystem,
 } from "@features/instrument/model/presetCatalog";
-import type { DefaultTuningTable } from "@features/instrument/model/defaultTunings";
+import {
+  resolveFactoryDefault,
+  type DefaultTuningTable,
+} from "@features/instrument/model/defaultTunings";
+import { STR_FACTORY } from "@shared/config/appDefaults";
 import {
   useTuningIO,
   type TuningSystemsMap,
@@ -73,7 +77,13 @@ export function useInstrumentDomain({
     TUNINGS: tunings,
   });
 
+  const factoryTuning = useMemo(
+    () => resolveFactoryDefault(defaultTunings, systemId, STR_FACTORY, null),
+    [defaultTunings, systemId],
+  );
+
   const presets = useMergedPresets({
+    factoryTuning,
     presetMap: instrumentPresets.presetMap,
     presetMetaMap: instrumentPresets.presetMetaMap,
     customTunings: customTunings.customTunings,
@@ -85,6 +95,7 @@ export function useInstrumentDomain({
     currentEdo: system.divisions,
     currentStrings: instrumentState.strings,
     currentTuning: instrumentState.tuning,
+    currentBoardMeta: instrumentState.boardMeta,
     tuningAtomicEpoch: instrumentState.tuningAtomicEpoch,
     systemId,
     strings: instrumentState.strings,

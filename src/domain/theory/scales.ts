@@ -50,31 +50,33 @@ export function scalesForSystem(
 
 // Labels of gv's own scale lists, before scales came from the theory engine.
 // 24-TET labels had a "24TET " prefix.
-const RENAMED: Record<string, string> = {
-  "Major (Ionian)": "Major",
-  "Natural Minor (Aeolian)": "Minor",
-  "Melodic Minor (asc.)": "Melodic Minor",
-  "Melodic Minor (asc., doubled)": "Melodic Minor",
-  "Blues Minor (Hexatonic)": "Minor Blues",
-  "Blues (Hexatonic, doubled)": "Minor Blues",
-  "Blues Major (Hexatonic)": "Major Blues",
-  "Whole Tone (Hexatonic)": "Whole Tone",
-  "Diminished (H-W Octatonic)": "Half-Whole Diminished",
-  "Diminished (H-W, doubled)": "Half-Whole Diminished",
-  "Diminished (W-H Octatonic)": "Diminished",
-  "Diminished (W-H, doubled)": "Diminished",
-  "Bebop Dominant (8)": "Bebop",
-  "Bebop Major (8)": "Bebop Major",
-  // renamed in the theory engine (microtonal 0.5)
-  Balinese: "Neapolitan Minor",
-  // gv's microtonal scales, by the maqam or makam they meant
-  "Uşşak (Uşşâk)": "Husayni",
-  Hüseyni: "Husayni",
-  "Major w/ Neutral 3rd": "Mahur",
-  "Hijaz-ish": "Hijaz",
-  "Neva (¾-sharp LT, KG style)": "Bayati",
-  "Uşak Maṣri (Hijaz on 5th)": "Bayati",
-};
+const RENAMED = new Map<string, string>(
+  Object.entries({
+    "Major (Ionian)": "Major",
+    "Natural Minor (Aeolian)": "Minor",
+    "Melodic Minor (asc.)": "Melodic Minor",
+    "Melodic Minor (asc., doubled)": "Melodic Minor",
+    "Blues Minor (Hexatonic)": "Minor Blues",
+    "Blues (Hexatonic, doubled)": "Minor Blues",
+    "Blues Major (Hexatonic)": "Major Blues",
+    "Whole Tone (Hexatonic)": "Whole Tone",
+    "Diminished (H-W Octatonic)": "Half-Whole Diminished",
+    "Diminished (H-W, doubled)": "Half-Whole Diminished",
+    "Diminished (W-H Octatonic)": "Diminished",
+    "Diminished (W-H, doubled)": "Diminished",
+    "Bebop Dominant (8)": "Bebop",
+    "Bebop Major (8)": "Bebop Major",
+    // renamed in the theory engine (microtonal 0.5)
+    Balinese: "Neapolitan Minor",
+    // gv's microtonal scales, by the maqam or makam they meant
+    "Uşşak (Uşşâk)": "Husayni",
+    Hüseyni: "Husayni",
+    "Major w/ Neutral 3rd": "Mahur",
+    "Hijaz-ish": "Hijaz",
+    "Neva (¾-sharp LT, KG style)": "Bayati",
+    "Uşak Maṣri (Hijaz on 5th)": "Bayati",
+  }),
+);
 
 // Other EDOs used to get four "Generic …-like" scales, labeled with the
 // system id and size, e.g. "19-TET Generic Major-like (19)".
@@ -98,7 +100,25 @@ export function migrateScaleLabel(label: string): string {
   const plain = label.replace(/^24TET /, "");
   if (/^Chromatic \(\d+\)$/.test(plain)) return CHROMATIC_LABEL;
   const unDoubled = plain.replace(/ \(doubled\)$/, "");
-  return RENAMED[plain] ?? RENAMED[unDoubled] ?? unDoubled;
+  return RENAMED.get(plain) ?? RENAMED.get(unDoubled) ?? unDoubled;
+}
+
+/**
+ * A scale by its label, the theory engine's name or an older label, in any
+ * letter case.
+ */
+export function findScaleByName(
+  scales: readonly ScaleDef[],
+  name: string,
+): ScaleDef | null {
+  const isSame = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const find = (wanted: string) =>
+    scales.find(
+      (scale) =>
+        isSame(scale.label, wanted) || isSame(scale.name ?? "", wanted),
+    );
+  const oldLabel = [...RENAMED.keys()].find((label) => isSame(label, name));
+  return find(name) ?? find(migrateScaleLabel(oldLabel ?? name)) ?? null;
 }
 
 /**
