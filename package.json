@@ -13,7 +13,7 @@
     "lint:fix": "oxlint --fix",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "test": "tsx --test",
+    "test": "tsx --test \"src/tests/**/*.test.{ts,tsx}\"",
     "dup": "jscpd",
     "dup:report": "jscpd --reporters console,html",
     "deadcode": "jscpd --dead-code --exit-code"
