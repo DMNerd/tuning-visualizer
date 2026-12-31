@@ -129,12 +129,14 @@ export function applyShareTheory(
   if (songChords) {
     setters.setSongChords(songChords);
     // A song names the shapes that are played, so chords follow its capo
-    setters.setChordCapoRelative(true);
+    if (songChords.length > 0) setters.setChordCapoRelative(true);
   }
   if (chord) {
     setters.setChordRoot(chord.root);
     setters.setChordType(chord.type);
-    setters.setChordCapoRelative(chord.capoRelative);
+    setters.setChordCapoRelative(
+      chord.capoRelative || Boolean(songChords?.length),
+    );
     setters.setShowChord(true);
   }
 }

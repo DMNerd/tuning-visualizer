@@ -99,10 +99,11 @@ function showNotice(state: UrlShareNoticeState) {
 }
 
 // Hydrates app state from the URL share payload once, on initial mount.
+// Returns true once there is nothing left to apply.
 export function useUrlShareHydration({
   theoryDomain,
   instrumentDomain,
-}: UseUrlShareHydrationArgs): void {
+}: UseUrlShareHydrationArgs): boolean {
   const parsedOnceRef = useRef(false);
   const appliedOnceRef = useRef(false);
   const theoryAppliedRef = useRef(false);
@@ -114,6 +115,7 @@ export function useUrlShareHydration({
   // link applied before that is done would be overwritten.
   const [isMountSettled, setMountSettled] = useState(false);
   const [instrumentSettled, setInstrumentSettled] = useState(false);
+  const [isSettled, setSettled] = useState(false);
 
   const hydrationReady =
     areShareDomainsHydrated({
@@ -243,8 +245,10 @@ export function useUrlShareHydration({
 
   useEffect(() => {
     const plan = planRef.current;
-    if (!plan?.theory || theoryAppliedRef.current || !hydrationReady) return;
+    if (!plan || theoryAppliedRef.current || !hydrationReady) return;
     if (plan.instrument && !instrumentSettled) return;
+    setSettled(true);
+    if (!plan.theory) return;
     theoryAppliedRef.current = true;
 
     const { system, scale, chord } = theoryDomain;
@@ -269,4 +273,6 @@ export function useUrlShareHydration({
     showNotice(noticeState);
     if (noticeState === "valid") clearUrlSearchParams();
   }, [hydrationReady, instrumentSettled, instrumentDomain, theoryDomain]);
+
+  return isSettled;
 }

@@ -60,6 +60,23 @@ Share window writes.
 - `fr` counts semitone frets. In 24-TET the board draws two quarter-tone frets for
   each, so `fr=12` gives 24.
 
+## Following another page
+
+A page that opens the app with `window.open` or a named link target can keep it
+up to date. Don't use `noopener`, or the two can't reach each other.
+
+1. The app sends `{ type: "tuning-visualizer:ready" }` to the page that opened
+   it, once it has started and each time it is looked at again.
+2. The page answers through `event.source`, now and after each change, with
+   `{ type: "tuning-visualizer:link", query: "v=1&chs=Am+F&cp=3" }`.
+
+`query` is the part of a link after the `?`, always complete: a capo or song
+chords that are missing are removed. The chord on the board moves along when
+the song is transposed. A different instrument or tuning reloads the app. An
+answer that changes nothing is ignored, so what was set here stays.
+
+Messages from any other page are ignored. Check `event.origin` on your side.
+
 ## Sharing from the app
 
 Chord, scale and capo are only read from links. The Share window leaves them
