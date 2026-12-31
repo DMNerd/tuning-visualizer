@@ -41,7 +41,11 @@ export interface UrlShareTheoryDomain {
   };
   chord: Pick<
     ShareTheorySetters,
-    "setChordRoot" | "setChordType" | "setShowChord" | "setChordCapoRelative"
+    | "setChordRoot"
+    | "setChordType"
+    | "setShowChord"
+    | "setChordCapoRelative"
+    | "setSongChords"
   >;
 }
 

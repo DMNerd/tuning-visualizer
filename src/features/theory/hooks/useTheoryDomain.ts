@@ -111,6 +111,7 @@ export function useTheoryDomain({
     setChordFinderActive,
     togglePickedPc,
     clearPickedPcs,
+    setSongChords,
     resetTheory,
   } = theoryStore;
 
@@ -288,6 +289,7 @@ export function useTheoryDomain({
           pickedPcs,
           togglePickedPc,
           clearPickedPcs,
+          setSongChords,
           resetTheory,
           chordRootIx,
           chordOverlayPcs,
@@ -328,6 +330,7 @@ export function useTheoryDomain({
       pickedPcs,
       togglePickedPc,
       clearPickedPcs,
+      setSongChords,
       resetTheory,
       chordRootIx,
       chordOverlayPcs,

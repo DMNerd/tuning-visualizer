@@ -144,7 +144,9 @@
     "finderHint": "Click a note to add it to the chord finder",
     "rootHint": "Click a note to make it the root",
     "chordFits": "{{chord}} fits the scale: {{degrees}}",
-    "chordOutside": "{{chord}} leaves the scale: {{notes}}"
+    "chordOutside": "{{chord}} leaves the scale: {{notes}}",
+    "songChords": "Chords in the song",
+    "songChordsCapo": "Shapes above the capo"
   },
   "transport": {
     "label": "Practice transport",

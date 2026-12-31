@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { useTranslation } from "react-i18next";
 
 import ScaleTonesRow from "@app/shell/ScaleTonesRow";
+import SongChordsRow from "@app/shell/SongChordsRow";
 import StageToolbar from "@app/shell/StageToolbar";
 import { Fretboard } from "@features/fretboard";
 import { SafeSection } from "@shared/ui";
@@ -95,6 +96,7 @@ export default function StageShell({
         isFs={isFs}
         onToggleFs={toggleFs}
       />
+      <SongChordsRow controlModel={controlModel} capoFret={capoFret} />
       <section
         aria-label={t("stage.board")}
         className={clsx(

@@ -30,6 +30,7 @@ export const SHARE_QUERY_KEYS = {
  */
 export const SHARE_INPUT_QUERY_KEYS = {
   chord: "ch",
+  songChords: "chs",
   root: "rt",
   scale: "sc",
   capo: "cp",
