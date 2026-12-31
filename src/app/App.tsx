@@ -10,7 +10,7 @@ import {
 } from "@features/export";
 import { useInstrumentDomain } from "@features/instrument";
 import { usePracticeMetronomeDomain } from "@features/practice";
-import { useUrlShareHydration } from "@features/share";
+import { useOpenerLink, useUrlShareHydration } from "@features/share";
 import { useTheoryDomain } from "@features/theory";
 import { useRoutinePlayback } from "@features/training";
 import { PanelHeader } from "@shared/ui";
@@ -116,10 +116,11 @@ export default function App() {
     subscribeBeat: practiceDomain.metronome.engine.subscribeBeat,
   });
 
-  useUrlShareHydration({
+  const isSettled = useUrlShareHydration({
     theoryDomain,
     instrumentDomain,
   });
+  useOpenerLink({ theoryDomain, instrumentDomain, isSettled });
 
   // Lets a freshly opened routine builder seed its Start block from what's
   // actually loaded right now, and render root labels in the app's current
