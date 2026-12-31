@@ -13,12 +13,13 @@ https://tune.nrds.cz/?v=1&tn=D.A.D.G.B.E&ch=Am7&rt=A&sc=minor&cp=2
 
 All of these are optional, and work in any combination.
 
-| Parameter | Sets       | Value                                                              |
-| --------- | ---------- | ------------------------------------------------------------------ |
-| `ch`      | Chord      | A chord symbol: `Am7`, `F#`, `Bbmaj7`, `D/F#`. No type means major |
-| `rt`      | Scale root | A note name: `A`, `Bb`, `F#`                                       |
-| `sc`      | Scale      | A scale name in any letter case: `major`, `minor`, `dorian`        |
-| `cp`      | Capo fret  | A whole number from `0` up to the number of frets on the board     |
+| Parameter | Sets        | Value                                                              |
+| --------- | ----------- | ------------------------------------------------------------------ |
+| `ch`      | Chord       | A chord symbol: `Am7`, `F#`, `Bbmaj7`, `D/F#`. No type means major |
+| `chs`     | Song chords | All chords of a song, separated by spaces: `Am F G`                |
+| `rt`      | Scale root  | A note name: `A`, `Bb`, `F#`                                       |
+| `sc`      | Scale       | A scale name in any letter case: `major`, `minor`, `dorian`        |
+| `cp`      | Capo fret   | A whole number from `0` up to the number of frets on the board     |
 
 - Note names are English: `B` is the note below `C`, and `Bb` the one below
   `B`. The app shows them in the user's own spelling, so `Bb` may appear as
@@ -28,6 +29,8 @@ All of these are optional, and work in any combination.
 - `ch` also turns the chord overlay on. The bass of a slash chord is ignored.
 - With a capo above 0, `ch` is the shape played above the capo: `ch=Am&cp=2`
   highlights the notes of Bm. Without one, it is the chord that sounds.
+- `chs` lists the chords above the board, up to 40, each a button that shows and
+  plays it. They are shapes above the capo, also when the capo is moved later.
 - In 24-TET, frets are quarter tones, so `cp=2` is one semitone.
 
 A value that is unknown or malformed is skipped and the rest still apply. When

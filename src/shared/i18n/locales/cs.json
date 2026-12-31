@@ -141,7 +141,9 @@
     "finderHint": "Kliknutím přidáte tón do hledače akordů",
     "rootHint": "Kliknutím nastavíte tón jako základní",
     "chordFits": "{{chord}} sedí do stupnice: {{degrees}}",
-    "chordOutside": "{{chord}} vybočuje ze stupnice: {{notes}}"
+    "chordOutside": "{{chord}} vybočuje ze stupnice: {{notes}}",
+    "songChords": "Akordy v písni",
+    "songChordsCapo": "Hmaty nad kapodastrem"
   },
   "transport": {
     "label": "Ovládání cvičení",

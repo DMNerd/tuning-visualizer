@@ -32,6 +32,7 @@ export interface TheoryState {
   chordIgnoresScale: boolean;
   chordFinderActive: boolean;
   pickedPcs: number[];
+  songChords: string[];
   setSystemId: SetterFunction<TheoryState, "systemId">;
   setRoot: SetterFunction<TheoryState, "root">;
   setScale: SetterFunction<TheoryState, "scale">;
@@ -45,6 +46,7 @@ export interface TheoryState {
   setChordFinderActive: (value?: unknown) => void;
   togglePickedPc: (pc: number) => void;
   clearPickedPcs: () => void;
+  setSongChords: (symbols: string[]) => void;
   resetTheory: () => void;
 }
 
@@ -164,6 +166,8 @@ export const useTheoryStore = create<TheoryState>()(
         // Chord finder ("What's this chord?") — session-only, not persisted.
         chordFinderActive: false,
         pickedPcs: [] as number[],
+        // Chords of the song that a link opened — session-only, not persisted.
+        songChords: [] as string[],
         ...baseSetters,
         setHydrated: (isHydrated = true) =>
           set((state) => {
@@ -184,6 +188,7 @@ export const useTheoryStore = create<TheoryState>()(
           set((state) => {
             if (state.pickedPcs.length) state.pickedPcs = [];
           }),
+        setSongChords: (symbols) => set({ songChords: symbols }),
         resetTheory: () =>
           set({
             systemId: SYSTEM_DEFAULT,
@@ -197,6 +202,7 @@ export const useTheoryStore = create<TheoryState>()(
             chordIgnoresScale: false,
             chordFinderActive: false,
             pickedPcs: [],
+            songChords: [],
           }),
       };
     }),
@@ -292,6 +298,7 @@ export const selectTheoryActions = (state: TheoryState) => ({
   setChordFinderActive: state.setChordFinderActive,
   togglePickedPc: state.togglePickedPc,
   clearPickedPcs: state.clearPickedPcs,
+  setSongChords: state.setSongChords,
   resetTheory: state.resetTheory,
 });
 

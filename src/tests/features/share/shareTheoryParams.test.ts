@@ -13,6 +13,7 @@ import {
   applyShareTheory,
   parseShareTheoryParams,
   resolveShareTheory,
+  resolveSongChords,
   type ShareTheoryValues,
 } from "@features/share/model/shareTheoryParams";
 import {
@@ -228,6 +229,44 @@ void test("only what the link names is changed", () => {
   assert.deepEqual([theory.chordRoot, theory.chordType], ["C", "M"]);
   assert.equal(theory.showChord, false);
   assert.equal(theory.chordCapoRelative, true);
+});
+
+void test("chs reads the chords of a song and makes them shapes above the capo", () => {
+  assert.deepEqual(resolve("chs=Am+F%23+H7+D%2FF%23&cp=3"), {
+    songChords: ["Am", "F#", "D/F#"],
+    capo: 3,
+  });
+  assert.deepEqual(resolve("chs=N.C.+xyz"), {});
+  assert.equal(
+    resolve(`chs=${"Am+".repeat(60)}`).songChords?.length,
+    40,
+    "a long song is cut",
+  );
+
+  useTheoryStore.getState().resetTheory();
+  assert.equal(applyToStore("chs=Am+F&cp=3"), 3);
+  const theory = useTheoryStore.getState();
+  assert.deepEqual(theory.songChords, ["Am", "F"]);
+  assert.equal(theory.chordCapoRelative, true);
+  assert.equal(theory.showChord, false);
+  theory.resetTheory();
+  assert.deepEqual(useTheoryStore.getState().songChords, []);
+});
+
+void test("song chords are listed once, in the app's spelling", () => {
+  const nameForPc = (pc: number) =>
+    nameForPcWithDisplayAccidentals({ divisions: 12 }, pc, "flat");
+  assert.deepEqual(
+    resolveSongChords(["A#", "D", "D/F#", "Bb", "Em7"], {
+      divisions: 12,
+      nameForPc,
+    }).map(({ symbol, pc }) => [symbol, pc]),
+    [
+      ["Bb", 10],
+      ["D", 2],
+      ["Em7", 4],
+    ],
+  );
 });
 
 const plan = (query: string) => parseUrlShare(new URLSearchParams(query));
